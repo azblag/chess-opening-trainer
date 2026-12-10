@@ -50,3 +50,9 @@ Where the compile fails (a Windows machine with Visual Studio but without the Wi
 npm run build:unpack      # packaged app in dist/win-unpacked (or mac/linux equivalents)
 npm run smoke:packaged    # launches it in smoke-test mode and checks the report
 ```
+
+## Addendum (task 20): one binary per CPU, and releases
+
+The addendum above found that npm compiles better-sqlite3 on machines with a C++ toolchain, and that the loader prefers that compiled `build/Release` binary over `prebuilds/`. That would break the Intel Mac build: the macOS runner is Apple silicon, so the compiled binary is arm64. `build/` is now excluded from the package, so every app loads the prebuilt binary for its own CPU. The Package workflow smoke-tests the Intel build too, under Rosetta.
+
+Releases come from the Release workflow on a `v*` tag. It reuses the Package workflow (now callable) and publishes its installers. See [releasing.md](../releasing.md).

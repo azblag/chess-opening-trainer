@@ -1,6 +1,7 @@
 // Launches the packaged (unpacked-dir) app from dist/ in smoke-test mode and checks its report:
 // the SQLite database opened and Stockfish replied. Used by the package workflow on each OS.
 //   node scripts/smoke-packaged.mjs            (on Linux CI: xvfb-run -a node ...)
+//   node scripts/smoke-packaged.mjs mac        checks dist/mac (the Intel build on a Mac)
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -11,9 +12,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = join(root, 'dist')
 const TIMEOUT_MS = 90_000
 
+// An optional folder in dist/ to check, e.g. "mac" for the Intel build on an Apple silicon Mac.
+const only = process.argv[2]
 const candidates = {
   win32: [join(dist, 'win-unpacked', 'chess-opening-trainer.exe')],
-  darwin: ['mac-arm64', 'mac'].map((d) =>
+  darwin: (only ? [only] : ['mac-arm64', 'mac']).map((d) =>
     join(dist, d, 'Chess Opening Trainer.app', 'Contents', 'MacOS', 'Chess Opening Trainer')
   ),
   linux: [join(dist, 'linux-unpacked', 'chess-opening-trainer')]
