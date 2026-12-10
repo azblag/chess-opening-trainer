@@ -44,3 +44,14 @@ npm run lint
 npm run typecheck
 npm run format
 ```
+
+## Troubleshooting
+
+- **`npm ci` fails compiling better-sqlite3** (for example "The Windows SDK version … was not found"). The compile isn't needed, because the package ships prebuilt binaries. Install without scripts, then run the project's own setup:
+
+  ```bash
+  npm ci --ignore-scripts
+  npm run postinstall
+  ```
+
+- **Every test fails with "Cannot read properties of undefined (reading 'config')"** on Windows. The terminal's working directory starts with a lowercase drive letter (`c:\...`), which makes Vitest load itself twice. Open the terminal at the `C:\...` path (`cd C:\Users\...`) and run the tests again.

@@ -35,6 +35,15 @@ The spec flagged two packaging risks: better-sqlite3 is a native module that mig
 - Installers are unsigned (a spec non-goal). Windows SmartScreen and macOS Gatekeeper will warn; the README must explain how to open the app (task 21).
 - The real schema, migrations and typed IPC come in task 10. `src/main/db.ts` is a spike that only counts launches.
 
+## Addendum (task 6): npm compiles it anyway when it can
+
+The claim above that there is "no node-gyp step" is only half true. The package sets `"gypfile": false`, but npm 11 still runs `node-gyp rebuild` on install because the package contains a `binding.gyp`. Where a C++ toolchain is present (all three CI runners), that compile succeeds, and better-sqlite3's loader prefers the compiled `build/Release` binary over `prebuilds/`. Both are Node-API binaries, so either one works in Electron, and the smoke test passing on all three OSes still holds.
+
+Where the compile fails (a Windows machine with Visual Studio but without the Windows SDK it targets), `npm ci` fails. Two changes follow:
+
+- `electron-builder install-app-deps` is dropped from `postinstall`. It only recompiled the same module, which this ADR found unnecessary, and it failed on such machines too.
+- CONTRIBUTING.md documents installing with `--ignore-scripts` and then running `npm run postinstall`, which uses the prebuilt binary.
+
 ## Running the checks locally
 
 ```bash
