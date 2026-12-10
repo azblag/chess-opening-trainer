@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { AbortedError } from '../../../core/engine/EngineService'
+import type { Classification } from '../../../core/review/reviewClassifier'
 import { gameStatus, isPromotionMove, legalDests, turnColor, type Color } from '../../../core/game'
 import {
   endSpar,
@@ -12,12 +13,14 @@ import {
   type SparEnd,
   type SparState
 } from '../../../core/spar/spar'
-import { Board } from '../board/Board'
+import { Board, type BoardArrow } from '../board/Board'
 import { PromotionPicker } from '../board/PromotionPicker'
 import type { PromotionPiece } from '../board/useChessGame'
 import { getEngine } from '../engine/engine'
 import { useEvalPanel } from '../engine/useEvalPanel'
 import { MoveList } from '../panel/MoveList'
+import { ReviewPanel } from '../review/ReviewPanel'
+import { useGameReview } from '../review/useGameReview'
 import { TrainerLayout } from './TrainerLayout'
 
 /** How long the bot thinks, and the least time before its move shows. */
@@ -56,10 +59,22 @@ export function SparView(props: Props): React.JSX.Element {
   const [dismissed, setDismissed] = useState<SparState | null>(null)
   // The full-strength best move, for the position it was found in.
   const [best, setBest] = useState<{ fen: string; uci: string } | 'searching' | null>(null)
+  // Bumped by "Spar again": a new game to save, not an update of the last one.
+  const [gameKey, setGameKey] = useState(0)
+  // The reviewed move shown on the board (its index in the spar's moves).
+  const [selected, setSelected] = useState<number | null>(null)
+
+  const review = useGameReview(spar, botElo, gameKey)
+  const inspected =
+    review.kind === 'done' && selected !== null
+      ? review.moves.find((m) => m.index === selected)
+      : undefined
 
   const fen = sparFen(spar)
+  // The board shows the game, or the position of a reviewed move.
+  const boardFen = inspected?.fenBefore ?? fen
   const { phase } = spar
-  const chess = useMemo(() => new Chess(fen), [fen])
+  const chess = useMemo(() => new Chess(boardFen), [boardFen])
   const status = useMemo(() => gameStatus(chess), [chess])
   const dests = useMemo(
     () => (phase === 'user' && !pendingPromotion ? legalDests(chess) : NO_MOVES),
@@ -67,20 +82,43 @@ export function SparView(props: Props): React.JSX.Element {
   )
   const lastUci = spar.moves.at(-1)?.uci
   const lastMove = useMemo(() => {
+    if (inspected) return undefined
     if (lastUci) return [lastUci.slice(0, 2), lastUci.slice(2, 4)] as [string, string]
     const book = new Chess()
     for (const san of bookSans) book.move(san)
     const last = book.history({ verbose: true }).at(-1)
     return last ? ([last.from, last.to] as [string, string]) : undefined
-  }, [lastUci, bookSans])
+  }, [lastUci, bookSans, inspected])
   const sans = useMemo(() => [...bookSans, ...spar.moves.map((m) => m.san)], [bookSans, spar.moves])
-  const arrows = useMemo(
-    () =>
-      best && best !== 'searching' && best.fen === fen
-        ? [{ from: best.uci.slice(0, 2), to: best.uci.slice(2, 4) }]
-        : [],
-    [best, fen]
-  )
+  const arrows = useMemo((): BoardArrow[] => {
+    const arrow = (uci: string, brush: BoardArrow['brush']): BoardArrow => ({
+      from: uci.slice(0, 2),
+      to: uci.slice(2, 4),
+      brush
+    })
+    if (inspected) {
+      return [
+        arrow(inspected.uci, 'played'),
+        ...(inspected.bestUci ? [arrow(inspected.bestUci, 'hint')] : [])
+      ]
+    }
+    return best && best !== 'searching' && best.fen === fen ? [arrow(best.uci, 'hint')] : []
+  }, [best, fen, inspected])
+  const marks = useMemo(() => {
+    const byPly: (Classification | null)[] = []
+    if (review.kind === 'done') for (const m of review.moves) byPly[m.ply] = m.kind
+    return byPly
+  }, [review])
+
+  // Escape puts the board back to the final position.
+  useEffect(() => {
+    if (!inspected) return
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setSelected(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [inspected])
 
   // The bot plays at the chosen strength, never faster than a short pause.
   useEffect(() => {
@@ -160,16 +198,18 @@ export function SparView(props: Props): React.JSX.Element {
   const again = (): void => {
     setPendingPromotion(null)
     setBest(null)
+    setSelected(null)
+    setGameKey((k) => k + 1)
     setSpar(startSpar(bookSans, userColor, userMoves))
   }
 
   // The live eval waits while the engine plays or looks for the best move.
   const evalPanel = useEvalPanel(
-    fen,
+    boardFen,
     status,
     userColor,
     false,
-    phase === 'bot' || best === 'searching'
+    phase === 'bot' || best === 'searching' || review.kind === 'running'
   )
   const opponent: Color = userColor === 'white' ? 'black' : 'white'
 
@@ -186,7 +226,7 @@ export function SparView(props: Props): React.JSX.Element {
       board={
         <>
           <Board
-            fen={fen}
+            fen={boardFen}
             orientation={userColor}
             turnColor={turnColor(chess)}
             dests={dests}
@@ -199,8 +239,10 @@ export function SparView(props: Props): React.JSX.Element {
           {showPlayOn && (
             <PlayOnPopup
               moves={userMoves}
-              onPlayOn={() => setSpar(playOn)}
-              onExit={onExit}
+              onPlayOn={() => {
+                setSelected(null)
+                setSpar(playOn)
+              }}
               onClose={closePlayOn}
             />
           )}
@@ -237,15 +279,24 @@ export function SparView(props: Props): React.JSX.Element {
             )}
           </p>
 
+          <ReviewPanel review={review} selected={selected} onSelect={setSelected} />
+
           {evalPanel.readout}
 
-          <MoveList sans={sans} notes={bookNotes} />
+          <MoveList sans={sans} notes={bookNotes} marks={marks} />
 
           <div className="panel__controls">
             {phase === 'over' ? (
               <>
                 {spar.end?.kind === 'limit' && (
-                  <button onClick={() => setSpar(playOn)}>Play to the end</button>
+                  <button
+                    onClick={() => {
+                      setSelected(null)
+                      setSpar(playOn)
+                    }}
+                  >
+                    Play to the end
+                  </button>
                 )}
                 <button onClick={again}>Spar again</button>
                 <button onClick={onExit}>Back to drill</button>
@@ -284,16 +335,14 @@ function endText(end: SparEnd, userColor: Color): string {
   }
 }
 
-/** Over the board when the spar's moves run out: play on, or go back to the drill. */
+/** Over the board when the spar's moves run out: play on, or see the review. */
 function PlayOnPopup({
   moves,
   onPlayOn,
-  onExit,
   onClose
 }: {
   moves: number
   onPlayOn(): void
-  onExit(): void
   onClose(): void
 }): React.JSX.Element {
   const playRef = useRef<HTMLButtonElement>(null)
@@ -319,13 +368,13 @@ function PlayOnPopup({
           That was your {moves} {moves === 1 ? 'move' : 'moves'}
         </h2>
         <p className="board-dialog__text">
-          Play on until checkmate or a draw, or go back to drilling your lines.
+          Play on until checkmate or a draw, or see how your moves held up.
         </p>
         <div className="board-dialog__actions">
           <button ref={playRef} className="board-dialog__primary" onClick={onPlayOn}>
             Play to the end
           </button>
-          <button onClick={onExit}>Back to drill</button>
+          <button onClick={onClose}>See the review</button>
         </div>
       </div>
     </div>

@@ -9,7 +9,10 @@ const api: AppApi = {
   getRepertoire: (id) => ipcRenderer.invoke(IPC.getRepertoire, id),
   recordAttempt: (attempt) => ipcRenderer.invoke(IPC.recordAttempt, attempt),
   getSettings: () => ipcRenderer.invoke(IPC.getSettings),
-  updateSettings: (changes) => ipcRenderer.invoke(IPC.updateSettings, changes)
+  updateSettings: (changes) => ipcRenderer.invoke(IPC.updateSettings, changes),
+  saveGame: (game) => ipcRenderer.invoke(IPC.saveGame, game),
+  setGameReview: (id, review) => ipcRenderer.invoke(IPC.setGameReview, id, review),
+  listGames: (limit) => ipcRenderer.invoke(IPC.listGames, limit)
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

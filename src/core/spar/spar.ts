@@ -149,3 +149,22 @@ export function playOn(state: SparState): SparState {
 export function sparFen(state: SparState): string {
   return state.moves.at(-1)?.fen ?? state.startFen
 }
+
+/** The PGN result: decided only by mate or a draw; a stopped game is unfinished. */
+export function sparResult(state: Pick<SparState, 'end'>): '1-0' | '0-1' | '1/2-1/2' | '*' {
+  if (state.end?.kind === 'checkmate') return state.end.winner === 'white' ? '1-0' : '0-1'
+  if (state.end?.kind === 'draw') return '1/2-1/2'
+  return '*'
+}
+
+/** The whole game, book and spar, as PGN with the players named. */
+export function sparPgn(state: SparState, botElo: number, date: Date): string {
+  const chess = sparGame(state)
+  const bot = `Stockfish (${botElo})`
+  chess.setHeader('Event', 'Spar')
+  chess.setHeader('Date', date.toISOString().slice(0, 10).replaceAll('-', '.'))
+  chess.setHeader('White', state.userColor === 'white' ? 'You' : bot)
+  chess.setHeader('Black', state.userColor === 'black' ? 'You' : bot)
+  chess.setHeader('Result', sparResult(state))
+  return chess.pgn()
+}

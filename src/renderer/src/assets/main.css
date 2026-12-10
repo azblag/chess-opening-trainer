@@ -676,3 +676,155 @@ button {
 .board-dialog__actions .board-dialog__primary:hover {
   background: color-mix(in srgb, var(--brass) 88%, var(--paper));
 }
+
+/* ---- Post-game review: the flagged moves, worst marked in red ---- */
+
+.review {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.review__title {
+  margin: 0;
+  font-family: var(--font-book);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--paper);
+}
+
+.review__note,
+.review__key {
+  margin: 0;
+  color: var(--muted);
+}
+
+.review__count {
+  font-variant-numeric: tabular-nums;
+}
+
+.review__key-played {
+  color: var(--alert);
+}
+
+.review__key-best {
+  color: var(--brass);
+}
+
+.review__progress {
+  height: 3px;
+  background: var(--rule);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.review__progress-fill {
+  height: 100%;
+  background: var(--brass);
+  transition: width 200ms ease-out;
+}
+
+.review__list {
+  display: grid;
+  gap: 2px;
+  max-height: 200px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.review__row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 6px 8px;
+  background: transparent;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 0 4px 4px 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.review__row:hover {
+  background: color-mix(in srgb, var(--paper) 4%, transparent);
+}
+
+.review__row--active {
+  background: color-mix(in srgb, var(--paper) 7%, transparent);
+}
+
+.review__row--inaccuracy {
+  border-left-color: color-mix(in srgb, var(--brass) 70%, transparent);
+}
+
+.review__row--mistake {
+  border-left-color: color-mix(in srgb, var(--brass) 45%, var(--alert));
+}
+
+.review__row--blunder {
+  border-left-color: var(--alert);
+}
+
+.review__move {
+  font-family: var(--font-book);
+  font-weight: 600;
+  color: var(--paper);
+}
+
+.review__glyph {
+  margin-left: 2px;
+}
+
+.review__row--blunder .review__glyph,
+.review__row--blunder .review__kind {
+  color: var(--alert);
+}
+
+.review__row--mistake .review__glyph,
+.review__row--mistake .review__kind {
+  color: color-mix(in srgb, var(--brass) 45%, var(--alert));
+}
+
+.review__row--inaccuracy .review__glyph,
+.review__row--inaccuracy .review__kind {
+  color: var(--brass);
+}
+
+.review__drop {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.review__best {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+
+.review__san {
+  font-family: var(--font-book);
+  font-weight: 600;
+  color: var(--paper);
+}
+
+/* Review marks in the move list: ?! ? ?? after the move */
+
+.moves__mark {
+  margin-left: 1px;
+  font-weight: 600;
+}
+
+.moves__mark--inaccuracy {
+  color: var(--brass);
+}
+
+.moves__mark--mistake {
+  color: color-mix(in srgb, var(--brass) 45%, var(--alert));
+}
+
+.moves__mark--blunder {
+  color: var(--alert);
+}

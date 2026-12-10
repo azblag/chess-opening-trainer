@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import type Database from 'better-sqlite3'
 import { IPC, type DbStatus } from '../../shared/ipc'
+import { listGames, saveGame, setGameReview } from './games'
 import { recordAttempt } from './progress'
 import { getRepertoire, listRepertoires } from './repertoires'
 import { getSettings, updateSettings } from './settings'
@@ -30,4 +31,19 @@ export function registerDatabaseIpc(db: Database.Database | null, status: DbStat
     if (typeof changes !== 'object' || changes === null) throw new Error('Invalid settings')
     return updateSettings(need(), changes)
   })
+  ipcMain.handle(IPC.saveGame, (_event, game: unknown) => {
+    if (typeof game !== 'object' || game === null) throw new Error('Invalid game')
+    const { id, pgn, botElo } = game as Record<string, unknown>
+    return saveGame(need(), {
+      id: id as number | undefined,
+      pgn: pgn as string,
+      botElo: botElo as number
+    })
+  })
+  ipcMain.handle(IPC.setGameReview, (_event, id: unknown, review: unknown) =>
+    setGameReview(need(), id as number, review)
+  )
+  ipcMain.handle(IPC.listGames, (_event, limit: unknown) =>
+    listGames(need(), typeof limit === 'number' && Number.isFinite(limit) ? limit : undefined)
+  )
 }

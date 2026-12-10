@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   endSpar,
+  sparPgn,
+  sparResult,
   playOn,
   playSparBotMove,
   playSparUserMove,
@@ -97,5 +99,23 @@ describe('playOn', () => {
     expect(playOn(running)).toBe(running)
     const ended = endSpar(running, 'ended')
     expect(playOn(ended)).toBe(ended)
+  })
+})
+
+describe('sparPgn', () => {
+  it('writes the book and spar moves with the players and result', () => {
+    let s = startSpar(['f3', 'e5', 'g4'], 'white', 5)
+    s = playSparBotMove(s, 'd8h4')
+    const pgn = sparPgn(s, 1500, new Date('2026-12-10T12:00:00Z'))
+    expect(pgn).toContain('[Event "Spar"]')
+    expect(pgn).toContain('[Date "2026.12.10"]')
+    expect(pgn).toContain('[White "You"]')
+    expect(pgn).toContain('[Black "Stockfish (1500)"]')
+    expect(pgn).toContain('[Result "0-1"]')
+    expect(pgn).toMatch(/1\. f3 e5 2\. g4 Qh4# 0-1$/)
+  })
+
+  it('leaves a stopped spar unfinished', () => {
+    expect(sparResult(endSpar(startSpar(ITALIAN, 'white', 2), 'ended'))).toBe('*')
   })
 })
