@@ -6,6 +6,9 @@ out/
 dist/
 release/
 
+# Stockfish builds copied from node_modules by scripts/copy-engine.mjs
+src/renderer/public/stockfish/
+
 # Test output
 coverage/
 test-results/
