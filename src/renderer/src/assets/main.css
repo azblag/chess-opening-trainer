@@ -1,14 +1,26 @@
 :root {
   color-scheme: dark;
-  --bg: #161512;
-  --fg: #e8e6e3;
-  --fg-muted: #8b8984;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
+
+  /* Palette: an opening book read by lamplight. Olive felt, parchment, sage, brass. */
+  --ground: #1c1f1a;
+  --panel: #252921;
+  --rule: #343a2f;
+  --paper: #e7e3d4;
+  --muted: #8f927f;
+  --brass: #c8a35a;
+  --square-light: #dcd6be;
+  --square-dark: #7e8c69;
+  --alert: #d6604a;
+
+  --font-book: 'Source Serif 4 Variable', 'Source Serif 4', Georgia, serif;
+  --font-ui: 'Instrument Sans', system-ui, sans-serif;
+
+  --panel-width: 320px;
+  --gutter: clamp(16px, 3vmin, 32px);
+
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 *,
@@ -25,33 +37,243 @@ body,
 }
 
 body {
-  background: var(--bg);
-  color: var(--fg);
+  background: var(--ground);
+  color: var(--paper);
   -webkit-font-smoothing: antialiased;
+  overflow: hidden;
 }
 
-.app {
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+/* ---- Layout: the board fills the height; a slim panel sits to its right ---- */
+
+.trainer {
   height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--panel-width);
+}
+
+.trainer__stage {
+  display: grid;
+  place-items: center;
+  padding: var(--gutter);
+  min-width: 0;
+}
+
+.board-frame {
+  position: relative;
+  width: min(100%, calc(100vh - 2 * var(--gutter)));
+  aspect-ratio: 1;
+  /* A thin felt mat around the board, like a set on a club table. */
+  padding: 6px;
+  background: #151813;
+  border-radius: 6px;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.04) inset,
+    0 18px 40px -18px rgb(0 0 0 / 0.7);
+}
+
+/* ---- Side panel ---- */
+
+.panel {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
+  min-height: 0;
+  padding: var(--gutter) 24px;
+  background: var(--panel);
+  border-left: 1px solid var(--rule);
 }
 
-.app__title {
-  font-size: 1.75rem;
+.panel__header {
+  padding-bottom: 16px;
+}
+
+.panel__title {
+  font-family: var(--font-book);
+  font-size: 26px;
   font-weight: 600;
+  font-variation-settings: 'opsz' 48;
+  line-height: 1.15;
   letter-spacing: -0.01em;
 }
 
-.app__subtitle {
-  color: var(--fg-muted);
+.panel__lede {
+  margin-top: 4px;
+  color: var(--muted);
 }
 
-.app__status {
-  margin-top: 1.5rem;
-  color: var(--fg-muted);
-  font-size: 0.8rem;
+.panel__status {
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  font-weight: 500;
+}
+
+.panel__status--final {
+  color: var(--brass);
+}
+
+.panel__controls {
+  display: flex;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+
+.panel__controls button {
+  flex: 1;
+  padding: 8px 6px;
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.panel__controls button:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+
+.panel__controls button:disabled {
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* ---- Move list: a printed score, serif with tabular figures ---- */
+
+.moves {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 0;
+  font-family: var(--font-book);
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
+}
+
+.moves--empty {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.moves__list {
+  list-style: none;
+  padding: 0;
+}
+
+.moves__row {
+  display: grid;
+  grid-template-columns: 2.6em 1fr 1fr;
+  align-items: baseline;
+  padding: 1px 0;
+}
+
+.moves__number {
+  color: var(--muted);
+  text-align: right;
+  padding-right: 0.6em;
+}
+
+.moves__san {
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+
+.moves__san--latest {
+  background: rgb(200 163 90 / 0.16);
+  box-shadow: inset 2px 0 0 var(--brass);
+}
+
+/* ---- Promotion picker ---- */
+
+.promotion {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: rgb(21 24 19 / 0.55);
+  border-radius: 6px;
+}
+
+.promotion__choices {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.8);
+}
+
+.promotion__choice {
+  width: clamp(56px, 9vmin, 88px);
+  aspect-ratio: 1;
+  padding: 6px;
+  background: var(--square-light);
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.promotion__choice:hover {
+  background: var(--brass);
+}
+
+.promotion__choice img {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- Engine smoke-test panel (only with SMOKE_TEST=1) ---- */
+
+.spike {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  max-width: 60ch;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+/* ---- Narrow windows: panel drops below the board ---- */
+
+@media (max-width: 860px) {
+  body {
+    overflow: auto;
+  }
+
+  .trainer {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .board-frame {
+    width: min(100%, 80vh);
+  }
+
+  .panel {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }
