@@ -17,6 +17,8 @@
 
   --panel-width: 320px;
   --gutter: clamp(16px, 3vmin, 32px);
+  --eval-width: 22px;
+  --eval-gap: 10px;
 
   font-family: var(--font-ui);
   font-size: 13px;
@@ -68,9 +70,22 @@ button {
   min-width: 0;
 }
 
+/* The board, with the eval bar to its left when shown. The bar takes its height
+   from the board, so the row is sized to keep the board square and on screen. */
+.board-row {
+  display: flex;
+  gap: var(--eval-gap);
+  width: min(100%, calc(100vh - 2 * var(--gutter)));
+}
+
+.board-row--with-eval {
+  width: min(100%, calc(100vh - 2 * var(--gutter) + var(--eval-width) + var(--eval-gap)));
+}
+
 .board-frame {
   position: relative;
-  width: min(100%, calc(100vh - 2 * var(--gutter)));
+  flex: 1;
+  min-width: 0;
   aspect-ratio: 1;
   /* A thin felt mat around the board, like a set on a club table. */
   padding: 6px;
@@ -79,6 +94,66 @@ button {
   box-shadow:
     0 1px 0 rgb(255 255 255 / 0.04) inset,
     0 18px 40px -18px rgb(0 0 0 / 0.7);
+}
+
+/* ---- Eval bar: White's share rises from White's side of the board ---- */
+
+.eval-bar {
+  position: relative;
+  flex: 0 0 var(--eval-width);
+  overflow: hidden;
+  background: #11130f;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+
+/* Hairline at the midpoint, so "equal" is easy to read. */
+.eval-bar::after {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 1px;
+  background: var(--brass);
+  opacity: 0.55;
+}
+
+.eval-bar__white {
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--paper);
+  transition: height 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.eval-bar--flipped .eval-bar__white {
+  inset: 0 0 auto;
+}
+
+.eval-bar--dimmed .eval-bar__white {
+  background: var(--muted);
+}
+
+.eval-bar__label {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 1;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+  color: var(--paper);
+}
+
+.eval-bar__label--bottom {
+  bottom: 5px;
+}
+
+.eval-bar__label--top {
+  top: 5px;
+}
+
+.eval-bar__label--on-white {
+  color: #1c1f1a;
 }
 
 /* ---- Side panel ---- */
@@ -119,6 +194,63 @@ button {
 
 .panel__status--final {
   color: var(--brass);
+}
+
+/* ---- Engine readout ---- */
+
+.engine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.engine__text {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.engine__score {
+  font-family: var(--font-book);
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.engine__muted {
+  color: var(--muted);
+}
+
+.engine__action {
+  flex: none;
+  padding: 2px 0;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.engine__action:hover {
+  color: var(--paper);
+  text-decoration-color: var(--muted);
+}
+
+.engine--down .engine__text {
+  display: block;
+  color: var(--alert);
+}
+
+.engine--down .engine__action {
+  color: var(--paper);
 }
 
 .panel__controls {
@@ -261,8 +393,12 @@ button {
     height: auto;
   }
 
-  .board-frame {
+  .board-row {
     width: min(100%, 80vh);
+  }
+
+  .board-row--with-eval {
+    width: min(100%, calc(80vh + var(--eval-width) + var(--eval-gap)));
   }
 
   .panel {
