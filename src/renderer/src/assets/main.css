@@ -162,6 +162,8 @@ button {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  /* A short window shouldn't cut off the controls: the panel scrolls as a last resort. */
+  overflow-y: auto;
   padding: var(--gutter) 24px;
   background: var(--panel);
   border-left: 1px solid var(--rule);
@@ -327,10 +329,6 @@ button {
   color: var(--alert);
 }
 
-.engine--down .engine__action {
-  color: var(--paper);
-}
-
 .panel__controls {
   display: flex;
   flex-wrap: wrap;
@@ -399,6 +397,32 @@ button {
 .moves__san {
   padding: 1px 6px;
   border-radius: 3px;
+}
+
+/* Moves are buttons where clicking one shows its position. */
+button.moves__san {
+  justify-self: start;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.moves__san:hover:not(.moves__san--latest) {
+  background: color-mix(in srgb, var(--paper) 7%, transparent);
+}
+
+.moves__browse {
+  position: sticky;
+  bottom: 0;
+  margin-top: 8px;
+  padding: 6px 8px;
+  background: var(--panel);
+  border-top: 1px solid var(--rule);
+  color: var(--brass);
+  font-family: var(--font-ui);
+  font-size: 12px;
 }
 
 .moves__san--latest {
@@ -1261,4 +1285,115 @@ button {
 .settings__error {
   margin: 0;
   color: var(--alert);
+}
+
+/* ---- The app: an engine banner (when needed) above the current view ---- */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.app > .trainer {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+.engine-banner {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 8px var(--gutter);
+  background: color-mix(in srgb, var(--alert) 16%, var(--ground));
+  border-bottom: 1px solid color-mix(in srgb, var(--alert) 45%, transparent);
+  animation: banner-in 200ms ease-out;
+}
+
+.engine-banner__text {
+  flex: 1;
+  margin: 0;
+}
+
+.engine-banner__text strong {
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.engine-banner__action {
+  flex: none;
+  padding: 5px 12px;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--alert) 60%, transparent);
+  border-radius: 4px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.engine-banner__action:hover {
+  border-color: var(--paper);
+}
+
+/* ---- Motion: short, and only in answer to something the user did ---- */
+
+@keyframes banner-in {
+  from {
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+/* Feedback text eases in when it changes, so a new verdict is noticed. */
+.feedback__content {
+  display: inline;
+  animation: appear 160ms ease-out;
+}
+
+.spar-prompt,
+.review {
+  animation: appear 200ms ease-out;
+}
+
+.board-dialog {
+  animation: appear 140ms ease-out;
+}
+
+.board-dialog__card,
+.promotion__choices {
+  animation: pop-in 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Short windows: reserve less room for feedback, so the move list keeps some height. */
+@media (max-height: 720px) {
+  .feedback {
+    min-height: calc(1.5em * 2 + 16px);
+    padding: 8px 0;
+  }
+
+  .panel__header {
+    padding-bottom: 10px;
+  }
 }

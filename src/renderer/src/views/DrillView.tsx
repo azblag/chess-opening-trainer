@@ -21,6 +21,7 @@ import type { PromotionPiece } from '../board/useChessGame'
 import { getEngine } from '../engine/engine'
 import { useEngineState } from '../engine/useEngine'
 import { useEvalPanel } from '../engine/useEvalPanel'
+import { useMoveBrowser } from '../board/useMoveBrowser'
 import { MoveList } from '../panel/MoveList'
 import type { LoadedRepertoire } from '../repertoire/useRepertoire'
 import { SparView } from './SparView'
@@ -30,6 +31,7 @@ import { TrainerLayout } from './TrainerLayout'
 const BOT_REPLY_MS = 550
 
 const NO_MOVES = new Map<string, string[]>()
+const NO_ARROWS: never[] = []
 
 const sideName = (c: 'white' | 'black'): string => (c === 'white' ? 'White' : 'Black')
 
@@ -90,6 +92,10 @@ export function DrillView({
     () => drill.hint.map((n) => ({ from: n.uci!.slice(0, 2), to: n.uci!.slice(2, 4) })),
     [drill.hint]
   )
+  const sans = useMemo(() => drillMoves(tree, drill), [tree, drill])
+  // ←/→ step through the moves so far; the drill carries on from the live position.
+  const browse = useMoveBrowser(sans, !pendingPromotion && !sparring)
+  const browsing = browse.ply !== null
 
   // The bot answers after a short pause, steering toward the most urgent line.
   useEffect(() => {
@@ -190,7 +196,7 @@ export function DrillView({
   if (sparring) {
     return (
       <SparView
-        bookSans={drillMoves(tree, drill)}
+        bookSans={sans}
         bookNotes={notes}
         userColor={opening.color}
         userMoves={settings.sparMoves}
@@ -215,14 +221,14 @@ export function DrillView({
       board={
         <>
           <Board
-            fen={node.fen}
+            fen={browsing ? browse.fen! : node.fen}
             orientation={opening.color}
             turnColor={turnColor(chess)}
-            dests={dests}
-            lastMove={lastMove}
-            check={chess.inCheck()}
+            dests={browsing ? NO_MOVES : dests}
+            lastMove={browsing ? browse.lastMove : lastMove}
+            check={browsing ? browse.check : chess.inCheck()}
             syncKey={syncKey}
-            arrows={arrows}
+            arrows={browsing ? NO_ARROWS : arrows}
             onMove={onMove}
           />
           {pendingPromotion && (
@@ -259,7 +265,7 @@ export function DrillView({
 
           {evalPanel.readout}
 
-          <MoveList sans={drillMoves(tree, drill)} notes={notes} />
+          <MoveList sans={sans} notes={notes} viewing={browse.ply} onSelect={browse.go} />
 
           <div className="panel__controls">
             <button onClick={() => setDrill(showHint)} disabled={phase !== 'user'}>
@@ -394,9 +400,15 @@ function Feedback({
     )
   }
 
+  // A new key for each new message, so it eases in when it changes.
+  const key = `${phase}:${feedback?.kind ?? ''}:${feedback && 'san' in feedback ? feedback.san : ''}:${mistakes}:${saved.kind}`
   return (
     <p className={`feedback${tone ? ` feedback--${tone}` : ''}`} aria-live="polite">
-      {content}
+      {content && (
+        <span key={key} className="feedback__content">
+          {content}
+        </span>
+      )}
     </p>
   )
 }

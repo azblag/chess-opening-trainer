@@ -7,7 +7,6 @@ interface EngineReadoutProps {
   score?: string
   depth?: number
   onToggle: () => void
-  onRestart: () => void
 }
 
 /** The engine line in the side panel: the eval in words, and the show/hide switch. */
@@ -16,16 +15,12 @@ export function EngineReadout({
   enabled,
   score,
   depth,
-  onToggle,
-  onRestart
+  onToggle
 }: EngineReadoutProps): React.JSX.Element {
   if (state === 'down') {
     return (
       <div className="engine engine--down" role="status">
-        <p className="engine__text">The engine stopped working, so there is no eval.</p>
-        <button className="engine__action" onClick={onRestart}>
-          Restart engine
-        </button>
+        <p className="engine__text">No eval while the engine is stopped.</p>
       </div>
     )
   }

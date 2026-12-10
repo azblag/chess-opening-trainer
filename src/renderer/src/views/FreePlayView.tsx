@@ -4,6 +4,7 @@ import { Board } from '../board/Board'
 import { PromotionPicker } from '../board/PromotionPicker'
 import { useChessGame, type PromotionPiece } from '../board/useChessGame'
 import { useEvalPanel } from '../engine/useEvalPanel'
+import { useMoveBrowser } from '../board/useMoveBrowser'
 import { MoveList } from '../panel/MoveList'
 import { statusText } from '../panel/statusText'
 import { TrainerLayout } from './TrainerLayout'
@@ -38,6 +39,9 @@ export function FreePlayView({ modeSwitch }: { modeSwitch: React.ReactNode }): R
     setSyncKey((n) => n + 1)
   }, [])
 
+  const browse = useMoveBrowser(game.sans, !pendingPromotion)
+  const browsing = browse.ply !== null
+
   const isOver = game.status.kind === 'checkmate' || game.status.kind === 'draw'
   const evalPanel = useEvalPanel(game.fen, game.status, orientation, true)
 
@@ -47,12 +51,16 @@ export function FreePlayView({ modeSwitch }: { modeSwitch: React.ReactNode }): R
       board={
         <>
           <Board
-            fen={game.fen}
+            fen={browsing ? browse.fen! : game.fen}
             orientation={orientation}
             turnColor={game.turn}
-            dests={pendingPromotion ? NO_MOVES : game.dests}
-            lastMove={game.lastMove}
-            check={game.status.kind === 'check' || game.status.kind === 'checkmate'}
+            dests={pendingPromotion || browsing ? NO_MOVES : game.dests}
+            lastMove={browsing ? browse.lastMove : game.lastMove}
+            check={
+              browsing
+                ? browse.check
+                : game.status.kind === 'check' || game.status.kind === 'checkmate'
+            }
             syncKey={syncKey}
             onMove={onMove}
           />
@@ -79,7 +87,7 @@ export function FreePlayView({ modeSwitch }: { modeSwitch: React.ReactNode }): R
 
           {evalPanel.readout}
 
-          <MoveList sans={game.sans} />
+          <MoveList sans={game.sans} viewing={browse.ply} onSelect={browse.go} />
 
           <div className="panel__controls">
             <button onClick={game.undo} disabled={game.sans.length === 0}>
