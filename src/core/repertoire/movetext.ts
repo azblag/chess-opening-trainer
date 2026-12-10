@@ -1,6 +1,6 @@
 // A parser for one line of PGN movetext without variations, as used by the curated
 // openings: `1. e4 e5 2. Nf3 {Develops with tempo.} Nc6`. Full PGN, with headers and
-// nested variations, is PgnImporter's job (task 16).
+// nested variations, is PgnImporter's job (`src/core/pgn/`).
 
 export interface LineMove {
   san: string

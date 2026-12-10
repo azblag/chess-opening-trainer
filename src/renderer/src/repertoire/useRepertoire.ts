@@ -19,9 +19,10 @@ export type RepertoireLoad =
 
 /**
  * Loads a repertoire from the database through the preload API. With no id, the first
- * one is used (the home screen, task 17, will let the user choose).
+ * one is used (the home screen, task 17, will let the user choose). Bump `version` to
+ * load it again after it changed (an import into it).
  */
-export function useRepertoire(id?: number): RepertoireLoad {
+export function useRepertoire(id?: number, version = 0): RepertoireLoad {
   const [load, setLoad] = useState<RepertoireLoad>({ kind: 'loading' })
 
   useEffect(() => {
@@ -53,7 +54,7 @@ export function useRepertoire(id?: number): RepertoireLoad {
     return () => {
       cancelled = true
     }
-  }, [id])
+  }, [id, version])
 
   return load
 }

@@ -4,13 +4,20 @@ import { useRepertoire } from './repertoire/useRepertoire'
 import { EngineSpikePanel } from './spike/EngineSpikePanel'
 import { DrillView } from './views/DrillView'
 import { FreePlayView } from './views/FreePlayView'
+import { ImportView } from './views/ImportView'
 
 // Set by the main process when started with SMOKE_TEST=1 (see docs/adr).
 const showEngineSpike = location.hash === '#engine-spike'
 
 function App(): React.JSX.Element {
   const [mode, setMode] = useState<Mode>('drill')
-  const repertoire = useRepertoire()
+  // The repertoire to drill (the first one until chosen), reloaded after imports.
+  const [selected, setSelected] = useState<{ id?: number; version: number }>({ version: 0 })
+  const repertoire = useRepertoire(selected.id, selected.version)
+  const drillRepertoire = (id: number): void => {
+    setSelected((s) => ({ id, version: s.version + 1 }))
+    setMode('drill')
+  }
   const modeSwitch = <ModeSwitch mode={mode} onChange={setMode} />
 
   let drill: React.JSX.Element
@@ -18,7 +25,7 @@ function App(): React.JSX.Element {
     case 'ready':
       drill = (
         <DrillView
-          key={repertoire.repertoire.summary.id}
+          key={`${repertoire.repertoire.summary.id}:${selected.version}`}
           repertoire={repertoire.repertoire}
           modeSwitch={modeSwitch}
         />
@@ -29,7 +36,7 @@ function App(): React.JSX.Element {
       break
     case 'empty':
       drill = (
-        <AppMessage action={<button onClick={() => setMode('free')}>Open free play</button>}>
+        <AppMessage action={<button onClick={() => setMode('import')}>Import a PGN file</button>}>
           There are no openings to drill yet.
         </AppMessage>
       )
@@ -44,7 +51,13 @@ function App(): React.JSX.Element {
 
   return (
     <>
-      {mode === 'drill' ? drill : <FreePlayView modeSwitch={modeSwitch} />}
+      {mode === 'drill' ? (
+        drill
+      ) : mode === 'free' ? (
+        <FreePlayView modeSwitch={modeSwitch} />
+      ) : (
+        <ImportView modeSwitch={modeSwitch} onDrill={drillRepertoire} />
+      )}
       {showEngineSpike && <EngineSpikePanel />}
     </>
   )

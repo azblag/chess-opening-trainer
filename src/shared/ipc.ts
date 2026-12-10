@@ -1,5 +1,6 @@
 // Types shared by the main process, the preload script and the renderer.
 
+import type { ImportProblem } from '../core/pgn/pgnImporter'
 import type { ReviewedMove } from '../core/review/reviewClassifier'
 import type { Settings } from './settings'
 
@@ -78,6 +79,34 @@ export interface StoredGame {
   review: ReviewedMove[] | null
 }
 
+/** A PGN file to import: into a new repertoire, or merged into `intoId`. */
+export interface PgnImportInput {
+  fileName: string
+  text: string
+  /** For a new repertoire. */
+  name?: string
+  color?: 'white' | 'black'
+  intoId?: number
+}
+
+export interface PgnImportSummary {
+  /** Missing when nothing was imported. */
+  repertoireId?: number
+  repertoireName: string
+  games: number
+  /** Games that contributed moves. */
+  imported: number
+  newMoves: number
+  /** Moves already in the repertoire, or repeated within the file. */
+  mergedMoves: number
+  newLines: number
+  truncated: ImportProblem[]
+  skipped: ImportProblem[]
+  warnings: ImportProblem[]
+  /** Why nothing was imported, when nothing was. */
+  failure?: string
+}
+
 /** IPC channel names, shared so main and preload can't drift apart. */
 export const IPC = {
   dbStatus: 'db:status',
@@ -88,7 +117,8 @@ export const IPC = {
   updateSettings: 'settings:update',
   saveGame: 'games:save',
   setGameReview: 'games:set-review',
-  listGames: 'games:list'
+  listGames: 'games:list',
+  importPgn: 'repertoires:import-pgn'
 } as const
 
 /** The API the preload script exposes to the renderer as `window.api`. */
@@ -107,4 +137,6 @@ export interface AppApi {
   setGameReview(id: number, review: ReviewedMove[]): Promise<void>
   /** The most recent games first. */
   listGames(limit?: number): Promise<StoredGame[]>
+  /** Imports a PGN file's text as a repertoire, or into one. */
+  importPgn(input: PgnImportInput): Promise<PgnImportSummary>
 }

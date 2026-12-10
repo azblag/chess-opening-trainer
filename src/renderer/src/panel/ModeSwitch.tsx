@@ -1,11 +1,12 @@
-export type Mode = 'drill' | 'free'
+export type Mode = 'drill' | 'free' | 'import'
 
 const MODES: { mode: Mode; label: string }[] = [
   { mode: 'drill', label: 'Drill' },
-  { mode: 'free', label: 'Free play' }
+  { mode: 'free', label: 'Free play' },
+  { mode: 'import', label: 'Import' }
 ]
 
-/** Switches between drilling the repertoire and playing freely. */
+/** Switches between drilling the repertoire, playing freely and importing PGN. */
 export function ModeSwitch({
   mode,
   onChange
