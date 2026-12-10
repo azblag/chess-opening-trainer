@@ -1,7 +1,10 @@
-import { app, shell, BrowserWindow } from 'electron'
+import { app, shell, BrowserWindow, session } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { APP_ORIGIN, ISOLATION_HEADERS, handleAppProtocol, registerAppScheme } from './appProtocol'
+
+registerAppScheme()
 
 function createWindow(): void {
   // Create the browser window.
@@ -26,17 +29,26 @@ function createWindow(): void {
     mainWindow.show()
   })
 
+  // Task 3 spike: with ENGINE_SPIKE=1, print renderer console output to the terminal and
+  // quit when the spike finishes, so results can be read without opening DevTools.
+  if (process.env['ENGINE_SPIKE']) {
+    mainWindow.webContents.on('console-message', (event) => {
+      console.log(`[renderer:${event.level}] ${event.message}`)
+      if (event.message === '[spike] done') app.quit()
+    })
+  }
+
   mainWindow.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
     return { action: 'deny' }
   })
 
-  // HMR for renderer base on electron-vite cli.
-  // Load the remote URL for development or the local html file for production.
+  // Dev: the Vite dev server (with HMR). Production: the built files over app://.
+  const hash = process.env['ENGINE_SPIKE'] ? '#engine-spike' : ''
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
+    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'] + hash)
   } else {
-    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    mainWindow.loadURL(`${APP_ORIGIN}/index.html${hash}`)
   }
 }
 
@@ -53,6 +65,22 @@ app.whenReady().then(() => {
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
+
+  handleAppProtocol(join(__dirname, '../renderer'))
+
+  // In dev the renderer comes from the Vite server over http, so add the same
+  // cross-origin isolation headers to its responses. Only for that server: app://
+  // responses already have them, and a duplicated header value is ignored by Chromium.
+  const devServerUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined
+  if (devServerUrl) {
+    const filter = { urls: [`${new URL(devServerUrl).origin}/*`] }
+    session.defaultSession.webRequest.onHeadersReceived(filter, (details, callback) => {
+      const isolation = Object.fromEntries(
+        Object.entries(ISOLATION_HEADERS).map(([name, value]) => [name, [value]])
+      )
+      callback({ responseHeaders: { ...details.responseHeaders, ...isolation } })
+    })
+  }
 
   createWindow()
 
