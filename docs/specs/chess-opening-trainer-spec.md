@@ -90,17 +90,17 @@ A sleek desktop app for learning chess openings. You drill a repertoire line mov
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A PGN has an illegal move partway through a game                           | Keep the game up to the bad move, report it as "truncated at move X"                                                                                      |
 | A PGN repeats lines you already have                                       | Merge them into the existing tree with no duplicate nodes. The summary shows the count merged.                                                            |
-| A malformed or empty PGN file                                              | Show the import summary with 0 imported and the reason. No partial repertoire is created. _(assumed by Claude)_                                           |
+| A malformed or empty PGN file                                              | Show the import summary with 0 imported and the reason. No partial repertoire is created. _( assumed)_                                                    |
 | Stockfish fails to load or crashes                                         | Restart it once automatically. If that fails, show a banner. Drills fall back to strict book-only checking; sparring, evals, and the review are disabled. |
-| An off-book move needs engine analysis                                     | A short time-limited analysis (about 300-500 ms). If the engine is unavailable, it counts as a plain wrong move. _(timing assumed by Claude)_             |
-| A user plays an off-book move that's equal to the book move                | "Playable, not your line" is shown, it isn't counted as a mistake, and you retry. _(not counting it is assumed by Claude)_                                |
-| Spar game ends in mate or a draw before N moves                            | End early and go straight to the review _(assumed by Claude)_                                                                                             |
-| A repertoire with a branch for _your_ side (two of your moves at one node) | Both moves are accepted as book moves _(assumed by Claude)_                                                                                               |
-| The app is closed mid-drill                                                | The attempt is discarded and the scheduler isn't updated _(assumed by Claude)_                                                                            |
+| An off-book move needs engine analysis                                     | A short time-limited analysis (about 300-500 ms). If the engine is unavailable, it counts as a plain wrong move. _(timing assumed)_                       |
+| A user plays an off-book move that's equal to the book move                | "Playable, not your line" is shown, it isn't counted as a mistake, and you retry. _(not counting it is assumed)_                                          |
+| Spar game ends in mate or a draw before N moves                            | End early and go straight to the review _( assumed)_                                                                                                      |
+| A repertoire with a branch for _your_ side (two of your moves at one node) | Both moves are accepted as book moves _( assumed)_                                                                                                        |
+| The app is closed mid-drill                                                | The attempt is discarded and the scheduler isn't updated _( assumed)_                                                                                     |
 
 ## Technical approach
 
-- **Electron + TypeScript**, scaffolded with electron-vite _(assumed by Claude: fast dev server and HMR with a standard main/preload/renderer layout)_. This is outside your usual C#/Java stack, chosen because it has the best chess libraries.
+- **Electron + TypeScript**, scaffolded with electron-vite _( assumed: fast dev server and HMR with a standard main/preload/renderer layout)_. This is outside your usual C#/Java stack, chosen because it has the best chess libraries.
 - **chess.js** for move rules, SAN/FEN, and PGN basics. A custom PGN parser or tree builder is likely needed for nested variations (RAVs).
 - **chessground** (Lichess's board) for the board, drag and drop, arrows, and animations.
 - **Stockfish (wasm)** in a Web Worker, wrapped in a small UCI client (`EngineService`) that handles:
@@ -115,7 +115,7 @@ A sleek desktop app for learning chess openings. You drill a repertoire line mov
   - `Scheduler` (SM-2)
   - `MoveJudge` (book check + engine threshold)
   - `ReviewClassifier`
-- **License:** chessground and Stockfish are GPL-3.0, so the repo is **GPL-3.0** _(assumed by Claude: this is required when distributing them)_.
+- **License:** chessground and Stockfish are GPL-3.0, so the repo is **GPL-3.0** _( assumed: this is required when distributing them)_.
 
 ## Security, performance, deployment
 
@@ -148,19 +148,19 @@ A sleek desktop app for learning chess openings. You drill a repertoire line mov
 - **Opening source:** curated set + PGN import _(decided by user)_
 - **Bot:** Stockfish with strength levels _(decided by user)_
 - **Stack:** Electron + TypeScript _(decided by user)_
-- **Off-book moves:** judged by the engine _(decided by user)_. The threshold of 0.3 pawns is _assumed by Claude_ and is configurable.
-- **Bot reply choice:** weakest or most overdue first, using spaced repetition _(decided by user)_. SM-2 as the algorithm is _assumed by Claude_.
+- **Off-book moves:** judged by the engine _(decided by user)_. The threshold of 0.3 pawns is _ assumed_ and is configurable.
+- **Bot reply choice:** weakest or most overdue first, using spaced repetition _(decided by user)_. SM-2 as the algorithm is _ assumed_.
 - **Explanations:** annotations + eval/best move + post-game review _(decided by user)_
 - **Storage:** SQLite _(decided by user)_
 - **PGN errors:** keep the valid part, merge, report _(decided by user)_
 - **Engine failure:** degrade to book-only + auto-restart _(decided by user)_
-- **Spar length:** N moves past the book, then review _(decided by user)_. N = 12 by default is _assumed by Claude_.
+- **Spar length:** N moves past the book, then review _(decided by user)_. N = 12 by default is _ assumed_.
 - **Strength control:** Elo slider _(decided by user)_
 - **Look:** dark and board-centric _(decided by user)_
 - **Distribution:** GitHub Releases for Windows, Mac, and Linux _(decided by user)_
 - **Testing:** Vitest + Playwright smoke _(decided by user)_
 - **Git:** feature branches + PRs + Conventional Commits _(decided by user)_
-- **Review thresholds:** an eval drop of 50 / 100 / 200+ centipawns marks an inaccuracy / mistake / blunder _(assumed by Claude: common convention)_
+- **Review thresholds:** an eval drop of 50 / 100 / 200+ centipawns marks an inaccuracy / mistake / blunder _( assumed: common convention)_
 
 ## Open questions
 
@@ -170,7 +170,7 @@ A sleek desktop app for learning chess openings. You drill a repertoire line mov
 
 ## Risks
 
-- **Stockfish wasm in Electron:** multithreaded builds need SharedArrayBuffer (COOP/COEP headers). Run a spike first. Fallback: the single-threaded "lite" build, or a native Stockfish binary started from the main process.
+- **Stockfish wasm in Electron:** multithreaded builds need SharedArrayBuffer (COOP/COEP headers). Run a spike first. Fallback: the single-threaded "lite" build, or a native Stockfish binary started from the main process. **Resolved by the task 3 spike ([ADR 0001](../adr/0001-stockfish-wasm-in-electron.md)); still to verify in a packaged app in task 4.**
 - **better-sqlite3 native rebuilds** across 3 OSes in CI. Spike it during packaging setup (task 4).
 - **PGN variation parsing:** chess.js only partly handles nested variations. Plan a custom tree parser with thorough tests.
 - **Low-Elo bot plays unnaturally:** throttled Stockfish mixes strong moves and random blunders. Accept this for v1; Maia is listed under nice-to-have.
@@ -184,8 +184,8 @@ The order builds a thin working slice first (board → engine → one drill), th
 
 - [x] 1. **Repo setup:** electron-vite + TypeScript scaffold, `.gitignore`, GPL-3.0 LICENSE, README stub, ESLint/Prettier, Conventional Commits note — _done when: `npm run dev` opens an empty window and the repo is pushed to GitHub_ — _React renderer chosen_
 - [ ] 2. **CI:** Vitest + GitHub Actions (typecheck, lint, test) on push/PR — _done when: CI is green on a trivial test and the badge shows in the README_
-- [ ] 3. **Spike: Stockfish wasm in a Web Worker** inside Electron. Get a bestmove for the start position and confirm whether the threaded build works — _done when: the engine replies in the dev app; findings noted in the README or an ADR_
-- [ ] 4. **Spike: packaging.** electron-builder + better-sqlite3 build and launch on Windows, with the CI matrix building all 3 OSes as artifacts — _done when: an installer downloaded from CI opens the app and creates the DB_
+- [x] 3. **Spike: Stockfish wasm in a Web Worker** inside Electron. Get a bestmove for the start position and confirm whether the threaded build works — _done when: the engine replies in the dev app; findings noted in the README or an ADR_ — _see [ADR 0001](../adr/0001-stockfish-wasm-in-electron.md): both builds work; lite single-threaded is the default_
+- [x] 4. **Spike: packaging.** electron-builder + better-sqlite3 build and launch on Windows, with the CI matrix building all 3 OSes as artifacts — _done when: an installer downloaded from CI opens the app and creates the DB_ — _see [ADR 0002](../adr/0002-packaging-and-sqlite.md): no native rebuild needed; packaged smoke test passes on all 3 OSes_
 - [ ] 5. **Board UI:** chessground in a dark, board-centric layout with a side panel, legal moves from chess.js, and a move list — _done when: you can play both sides of a legal game by hand_
 - [ ] 6. **`EngineService`:** a UCI client with a request queue, timeouts, auto-restart, an "engine down" state, and Elo → UCI option mapping (unit-tested with a fake engine) — _done when: tests pass and the eval bar shows a live eval in the app_
 - [ ] 7. **`RepertoireTree` + the first curated opening** (one line set as JSON/PGN). Build the tree and enumerate lines, with tests — _done when: tests enumerate the expected lines_
