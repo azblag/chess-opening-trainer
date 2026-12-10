@@ -1,12 +1,15 @@
-export type Mode = 'drill' | 'free' | 'import'
+export type Mode = 'home' | 'drill' | 'free' | 'import'
 
-const MODES: { mode: Mode; label: string }[] = [
+/** The tabs; import is a page of home, so home stays lit there. */
+type Tab = Exclude<Mode, 'import'>
+
+const MODES: { mode: Tab; label: string }[] = [
+  { mode: 'home', label: 'Home' },
   { mode: 'drill', label: 'Drill' },
-  { mode: 'free', label: 'Free play' },
-  { mode: 'import', label: 'Import' }
+  { mode: 'free', label: 'Free play' }
 ]
 
-/** Switches between drilling the repertoire, playing freely and importing PGN. */
+/** Switches between home, drilling the repertoire and playing freely. */
 export function ModeSwitch({
   mode,
   onChange
@@ -20,7 +23,7 @@ export function ModeSwitch({
         <button
           key={m.mode}
           className="mode-switch__option"
-          aria-pressed={mode === m.mode}
+          aria-pressed={(mode === 'import' ? 'home' : mode) === m.mode}
           onClick={() => onChange(m.mode)}
         >
           {m.label}

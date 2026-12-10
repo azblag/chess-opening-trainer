@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { expect, test } from '@playwright/test'
 import type { AppApi } from '../src/shared/ipc'
-import { launchApp, makeDataDir } from './fixtures'
+import { launchApp, makeDataDir, openDrill } from './fixtures'
 
 test('repertoires load from the database, and keep loading after a restart', async () => {
   const dataDir = makeDataDir()
@@ -12,6 +12,7 @@ test('repertoires load from the database, and keep loading after a restart', asy
     // First launch: the curated openings are seeded into a new database.
     let app = await launchApp(dataDir)
     let page = await app.firstWindow()
+    await openDrill(page)
     await expect(page.locator('.panel__title')).toHaveText('Italian Game')
     await app.close()
     expect(existsSync(dbPath)).toBe(true)
@@ -26,6 +27,7 @@ test('repertoires load from the database, and keep loading after a restart', asy
     // Second launch: the drill shows what the database holds, so it was read from there.
     app = await launchApp(dataDir)
     page = await app.firstWindow()
+    await openDrill(page, 'Italian Game, as stored')
     await expect(page.locator('.panel__title')).toHaveText('Italian Game, as stored')
     await expect(page.locator('.panel__status')).toHaveText(/^Your move as White/)
     const status = await page.evaluate(() =>

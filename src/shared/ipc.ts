@@ -23,6 +23,24 @@ export interface RepertoireSummary {
   lineCount: number
 }
 
+/** A repertoire as the home screen shows it. */
+export interface RepertoireOverview {
+  id: number
+  name: string
+  color: 'white' | 'black'
+  source: string
+  description: string | null
+  /** Lines that can be drilled (still ending at a leaf). */
+  lineCount: number
+  /** Lines due by the end of today. */
+  due: number
+  /** Lines never drilled. */
+  fresh: number
+  attempts: number
+  /** Share of drills passed (0-1), or null before the first. */
+  accuracy: number | null
+}
+
 /** One move of a repertoire, as stored: the renderer rebuilds the tree from these. */
 export interface RepertoireMove {
   id: number
@@ -118,7 +136,8 @@ export const IPC = {
   saveGame: 'games:save',
   setGameReview: 'games:set-review',
   listGames: 'games:list',
-  importPgn: 'repertoires:import-pgn'
+  importPgn: 'repertoires:import-pgn',
+  getOverview: 'repertoires:overview'
 } as const
 
 /** The API the preload script exposes to the renderer as `window.api`. */
@@ -139,4 +158,6 @@ export interface AppApi {
   listGames(limit?: number): Promise<StoredGame[]>
   /** Imports a PGN file's text as a repertoire, or into one. */
   importPgn(input: PgnImportInput): Promise<PgnImportSummary>
+  /** Every repertoire with its due, new and accuracy figures; due counts up to `until` (ISO). */
+  getOverview(until: string): Promise<RepertoireOverview[]>
 }

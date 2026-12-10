@@ -2,7 +2,7 @@ import { Chess, type Move } from 'chess.js'
 import type { Page } from '@playwright/test'
 import type { AppApi } from '../src/shared/ipc'
 import { buildOpeningTree, curatedOpenings } from '../src/core/openings'
-import { clickMove, expect, playedMoves, playToEnd, test } from './fixtures'
+import { clickMove, expect, playedMoves, playToEnd, test, openDrill } from './fixtures'
 
 const italian = buildOpeningTree(curatedOpenings[0])
 const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
@@ -35,7 +35,7 @@ test('the review lists the classified moves after a spar', async ({ page, pageEr
     (window as unknown as { api: AppApi }).api.updateSettings({ sparMoves: 2 })
   )
   await page.reload()
-  await page.locator('cg-board piece').first().waitFor()
+  await openDrill(page)
 
   await playToEnd(page, italian)
   await page.getByRole('button', { name: 'Spar 2 moves' }).click()

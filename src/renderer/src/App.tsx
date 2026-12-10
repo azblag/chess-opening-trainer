@@ -4,13 +4,14 @@ import { useRepertoire } from './repertoire/useRepertoire'
 import { EngineSpikePanel } from './spike/EngineSpikePanel'
 import { DrillView } from './views/DrillView'
 import { FreePlayView } from './views/FreePlayView'
+import { HomeView } from './views/HomeView'
 import { ImportView } from './views/ImportView'
 
 // Set by the main process when started with SMOKE_TEST=1 (see docs/adr).
 const showEngineSpike = location.hash === '#engine-spike'
 
 function App(): React.JSX.Element {
-  const [mode, setMode] = useState<Mode>('drill')
+  const [mode, setMode] = useState<Mode>('home')
   // The repertoire to drill (the first one until chosen), reloaded after imports.
   const [selected, setSelected] = useState<{ id?: number; version: number }>({ version: 0 })
   const repertoire = useRepertoire(selected.id, selected.version)
@@ -51,7 +52,13 @@ function App(): React.JSX.Element {
 
   return (
     <>
-      {mode === 'drill' ? (
+      {mode === 'home' ? (
+        <HomeView
+          modeSwitch={modeSwitch}
+          onDrill={drillRepertoire}
+          onImport={() => setMode('import')}
+        />
+      ) : mode === 'drill' ? (
         drill
       ) : mode === 'free' ? (
         <FreePlayView modeSwitch={modeSwitch} />
