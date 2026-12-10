@@ -2,6 +2,7 @@ import { ipcMain } from 'electron'
 import type Database from 'better-sqlite3'
 import { IPC, type DbStatus } from '../../shared/ipc'
 import { listGames, saveGame, setGameReview } from './games'
+import { importPgnFile } from './imports'
 import { recordAttempt } from './progress'
 import { getRepertoire, listRepertoires } from './repertoires'
 import { getSettings, updateSettings } from './settings'
@@ -43,6 +44,17 @@ export function registerDatabaseIpc(db: Database.Database | null, status: DbStat
   ipcMain.handle(IPC.setGameReview, (_event, id: unknown, review: unknown) =>
     setGameReview(need(), id as number, review)
   )
+  ipcMain.handle(IPC.importPgn, (_event, input: unknown) => {
+    if (typeof input !== 'object' || input === null) throw new Error('Invalid import')
+    const { fileName, text, name, color, intoId } = input as Record<string, unknown>
+    return importPgnFile(need(), {
+      fileName: fileName as string,
+      text: text as string,
+      name: name as string | undefined,
+      color: color as 'white' | 'black' | undefined,
+      intoId: intoId as number | undefined
+    })
+  })
   ipcMain.handle(IPC.listGames, (_event, limit: unknown) =>
     listGames(need(), typeof limit === 'number' && Number.isFinite(limit) ? limit : undefined)
   )

@@ -56,15 +56,25 @@ export function syncCuratedOpenings(
   return { synced }
 }
 
+export interface WriteTreeResult {
+  /** Moves inserted. */
+  newMoves: number
+  /** Leaves that got a new line. */
+  newLines: number
+}
+
 /**
- * Merges a tree into a repertoire's nodes: existing moves are kept (their annotation is
- * updated), new ones are added, and every leaf gets a line.
+ * Merges a tree into a repertoire's nodes: existing moves are kept, new ones are added,
+ * and every leaf gets a line. Notes on existing moves are replaced (curated content, which
+ * the app owns) or only filled in where missing (imports, which mustn't overwrite yours).
  */
-function writeTree(
+export function writeTree(
   db: Database.Database,
   repertoireId: number,
-  tree: { root: RepertoireNode }
-): void {
+  tree: { root: RepertoireNode },
+  notes: 'replace' | 'fill' = 'replace'
+): WriteTreeResult {
+  const result: WriteTreeResult = { newMoves: 0, newLines: 0 }
   const findRoot = db.prepare<[number], { id: number }>(
     'SELECT id FROM nodes WHERE repertoire_id = ? AND parent_id IS NULL'
   )
@@ -78,7 +88,11 @@ function writeTree(
     `INSERT INTO nodes (repertoire_id, parent_id, ply, san, uci, fen, annotation)
      VALUES (?, ?, ?, ?, ?, ?, ?)`
   )
-  const setAnnotation = db.prepare('UPDATE nodes SET annotation = ? WHERE id = ?')
+  const setAnnotation = db.prepare(
+    notes === 'replace'
+      ? 'UPDATE nodes SET annotation = ? WHERE id = ?'
+      : 'UPDATE nodes SET annotation = ? WHERE id = ? AND annotation IS NULL'
+  )
   const addLine = db.prepare(
     'INSERT OR IGNORE INTO lines (repertoire_id, leaf_node_id) VALUES (?, ?)'
   )
@@ -88,14 +102,18 @@ function writeTree(
     Number(insertRoot.run(repertoireId, tree.root.fen).lastInsertRowid)
 
   const walk = (node: RepertoireNode, nodeId: number): void => {
-    if (node.children.length === 0 && node.parent) addLine.run(repertoireId, nodeId)
+    if (node.children.length === 0 && node.parent) {
+      result.newLines += addLine.run(repertoireId, nodeId).changes
+    }
     for (const child of node.children) {
       const san = child.san as string
       const found = findMove.get(repertoireId, nodeId, san)
       let childId: number
       if (found) {
         childId = found.id
-        setAnnotation.run(child.annotation ?? null, childId)
+        if (notes === 'replace' || child.annotation) {
+          setAnnotation.run(child.annotation ?? null, childId)
+        }
       } else {
         childId = Number(
           insertMove.run(
@@ -108,6 +126,7 @@ function writeTree(
             child.annotation ?? null
           ).lastInsertRowid
         )
+        result.newMoves++
       }
       walk(child, childId)
     }
@@ -115,6 +134,7 @@ function writeTree(
   // A line whose leaf later gains moves (a curated line made longer) keeps its row and
   // history; the scheduler (task 11) only drills lines that still end at a leaf.
   walk(tree.root, rootId)
+  return result
 }
 
 export function listRepertoires(db: Database.Database): RepertoireSummary[] {

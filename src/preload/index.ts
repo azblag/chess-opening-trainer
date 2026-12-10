@@ -12,7 +12,8 @@ const api: AppApi = {
   updateSettings: (changes) => ipcRenderer.invoke(IPC.updateSettings, changes),
   saveGame: (game) => ipcRenderer.invoke(IPC.saveGame, game),
   setGameReview: (id, review) => ipcRenderer.invoke(IPC.setGameReview, id, review),
-  listGames: (limit) => ipcRenderer.invoke(IPC.listGames, limit)
+  listGames: (limit) => ipcRenderer.invoke(IPC.listGames, limit),
+  importPgn: (input) => ipcRenderer.invoke(IPC.importPgn, input)
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to
