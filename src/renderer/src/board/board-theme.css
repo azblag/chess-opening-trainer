@@ -1,0 +1,101 @@
+/* Board theme: parchment and sage squares, brass for the move just played. */
+
+.board {
+  width: 100%;
+  height: 100%;
+}
+
+cg-board {
+  /* One 2x2 tile per 25%: a8 (top left) is a light square in both orientations. */
+  background: conic-gradient(
+      var(--square-dark) 90deg,
+      var(--square-light) 90deg 180deg,
+      var(--square-dark) 180deg 270deg,
+      var(--square-light) 270deg
+    )
+    0 0 / 25% 25%;
+  border-radius: 3px;
+}
+
+cg-board square.last-move {
+  background-color: rgb(200 163 90 / 0.42);
+}
+
+cg-board square.selected {
+  background-color: rgb(200 163 90 / 0.6);
+}
+
+cg-board square.move-dest {
+  background: radial-gradient(rgb(28 31 26 / 0.32) 19%, transparent 20%);
+}
+
+cg-board square.oc.move-dest {
+  background: radial-gradient(transparent 0 78%, rgb(28 31 26 / 0.32) 79%);
+}
+
+cg-board square.move-dest:hover {
+  background: rgb(200 163 90 / 0.35);
+}
+
+cg-board square.check {
+  background: radial-gradient(
+    ellipse at center,
+    rgb(214 96 74 / 1) 0%,
+    rgb(214 96 74 / 0.75) 30%,
+    rgb(214 96 74 / 0) 80%
+  );
+}
+
+/* Coordinates take the colour of the opposite square so they stay readable. */
+/* Coordinates sit inside the edge squares: ranks top-left on the left-hand file, files
+   bottom-right on the bottom rank. chessground's base CSS leaves placement to the site. */
+.cg-wrap coords {
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: clamp(9px, 1.5vmin, 12px);
+  opacity: 0.95;
+  /* Above resting pieces (2), below animating (8) and dragged (11) ones. */
+  z-index: 3;
+}
+
+.cg-wrap coords.ranks,
+.cg-wrap coords.ranks.black {
+  left: 0;
+  top: 0;
+  width: 12.5%;
+  height: 100%;
+}
+
+.cg-wrap coords.ranks coord {
+  flex: 1 1 0;
+  transform: none;
+  padding: 0.25em 0 0 0.4em;
+}
+
+.cg-wrap coords.files,
+.cg-wrap coords.files.black {
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 12.5%;
+  align-items: flex-end;
+  text-transform: none;
+}
+
+.cg-wrap coords.files coord {
+  flex: 1 1 0;
+  text-align: right;
+  padding: 0 0.4em 0.1em 0;
+}
+
+/* Each label takes the colour of the opposite square. Children are always 1-8 and a-h;
+   with White at the bottom, a1 and every odd rank on the a-file are dark squares. */
+.orientation-white coords :nth-child(odd),
+.orientation-black coords :nth-child(even) {
+  color: var(--square-light);
+}
+
+.orientation-white coords :nth-child(even),
+.orientation-black coords :nth-child(odd) {
+  color: var(--square-dark);
+}
