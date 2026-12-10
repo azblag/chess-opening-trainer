@@ -8,7 +8,7 @@ The spec flagged two packaging risks: better-sqlite3 is a native module that mig
 
 ## Findings
 
-**better-sqlite3 needs no rebuild.** Version 13.2.0 ships precompiled binaries for every OS and CPU in `prebuilds/`. It has no install script and no `node-gyp` step, and the binary loaded in Electron 44 as-is. That happened in dev, in the packaged Windows app and (see below) in CI. electron-builder automatically unpacks the `.node` files to `app.asar.unpacked/`. `npmRebuild: false` in `electron-builder.yml` can stay.
+**better-sqlite3 needs no rebuild.** Version 13.2.0 ships precompiled binaries for every OS and CPU in `prebuilds/`. It has no install script and no `node-gyp` step, and the binary loaded in Electron 44 as-is. That happened in dev, in the packaged Windows app, and in the packaged apps on all three CI runners (Windows, macOS arm64, Linux x64), where the smoke test passed every check. electron-builder automatically unpacks the `.node` files to `app.asar.unpacked/`. `npmRebuild: false` in `electron-builder.yml` can stay.
 
 **The engine works from inside `app.asar`.** The `app://` protocol handler (`net.fetch` on a `file://` path inside the asar) serves the `.wasm` files correctly. The packaged Windows app reported: cross-origin isolated, lite-single loaded in 74 ms, lite (threaded) in 447 ms, both at depth 20-21 in 500 ms.
 
