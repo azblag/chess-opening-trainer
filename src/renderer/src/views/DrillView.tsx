@@ -80,6 +80,7 @@ export function DrillView({
   const lastMove = node.uci
     ? ([node.uci.slice(0, 2), node.uci.slice(2, 4)] as [string, string])
     : undefined
+  const notes = useMemo(() => tree.path(node).map((n) => n.annotation), [tree, node])
   const arrows = useMemo(
     () => drill.hint.map((n) => ({ from: n.uci!.slice(0, 2), to: n.uci!.slice(2, 4) })),
     [drill.hint]
@@ -214,7 +215,7 @@ export function DrillView({
 
           {evalPanel.readout}
 
-          <MoveList sans={drillMoves(tree, drill)} />
+          <MoveList sans={drillMoves(tree, drill)} notes={notes} />
 
           <div className="panel__controls">
             <button onClick={() => setDrill(showHint)} disabled={phase !== 'user'}>

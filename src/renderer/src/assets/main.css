@@ -404,6 +404,29 @@ button {
   box-shadow: inset 2px 0 0 var(--brass);
 }
 
+/* Book notes sit under their row, full width, in the UI face so the score stays crisp. */
+.moves__note {
+  grid-column: 1 / -1;
+  margin: 4px 0 8px 2.6em;
+  padding-left: 10px;
+  border-left: 1px solid var(--rule);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.moves__note--latest {
+  border-left-color: var(--brass);
+  color: var(--paper);
+}
+
+.moves__note-move {
+  font-family: var(--font-book);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* ---- Promotion picker ---- */
 
 .promotion {
