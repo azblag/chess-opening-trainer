@@ -18,6 +18,8 @@ export interface BoardProps {
   check: boolean
   /** Change this to redraw the position from `fen`, e.g. after a cancelled promotion. */
   syncKey?: number
+  /** Arrows drawn by the app (hints), as from/to squares. */
+  arrows?: readonly { from: string; to: string }[]
   onMove(from: string, to: string): void
 }
 
@@ -48,6 +50,13 @@ export function Board(props: BoardProps): React.JSX.Element {
       premovable: { enabled: false },
       draggable: { showGhost: true }
     })
+    // A brass arrow for hints, added beside chessground's built-in brushes.
+    api.state.drawable.brushes.hint = {
+      key: 'hint',
+      color: '#c8a35a',
+      opacity: 0.85,
+      lineWidth: 11
+    }
     apiRef.current = api
     return () => {
       api.destroy()
@@ -55,7 +64,7 @@ export function Board(props: BoardProps): React.JSX.Element {
     }
   }, [])
 
-  const { fen, orientation, turnColor, dests, lastMove, check, syncKey } = props
+  const { fen, orientation, turnColor, dests, lastMove, check, syncKey, arrows } = props
 
   // The position. Kept apart from `movable` so that disabling moves (while the promotion
   // picker is open) doesn't snap a just-dragged pawn back to its square.
@@ -73,10 +82,18 @@ export function Board(props: BoardProps): React.JSX.Element {
   }, [orientation])
 
   useEffect(() => {
+    apiRef.current?.setAutoShapes(
+      (arrows ?? []).map((a) => ({ orig: a.from as Key, dest: a.to as Key, brush: 'hint' }))
+    )
+  }, [arrows])
+
+  // chessground clears its dests after every user move, so they are sent again on a
+  // resync too: a rejected drill move leaves the position (and `dests`) unchanged.
+  useEffect(() => {
     apiRef.current?.set({
       movable: { color: dests.size > 0 ? turnColor : undefined, dests: dests as Dests }
     })
-  }, [dests, turnColor])
+  }, [dests, turnColor, syncKey])
 
   return <div ref={elRef} className="board" />
 }
