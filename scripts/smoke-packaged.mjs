@@ -22,11 +22,19 @@ const candidates = {
   linux: [join(dist, 'linux-unpacked', 'chess-opening-trainer')]
 }[process.platform]
 
-const exe = candidates?.find((p) => existsSync(p))
-if (!exe) {
-  console.error(`No packaged app found. Looked for:\n  ${(candidates ?? []).join('\n  ')}`)
+/** Fails the run. On GitHub Actions the reason also shows as an annotation on the run. */
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- plain JS
+function fail(message) {
+  console.error(message)
+  if (process.env.GITHUB_ACTIONS) {
+    const title = `Smoke test (${only ?? process.platform})`
+    console.log(`::error title=${title}::${message.replace(/\r?\n/g, '%0A')}`)
+  }
   process.exit(1)
 }
+
+const exe = candidates?.find((p) => existsSync(p))
+if (!exe) fail(`No packaged app found. Looked for:\n  ${(candidates ?? []).join('\n  ')}`)
 
 const reportPath = join(tmpdir(), `smoke-report-${process.pid}.json`)
 rmSync(reportPath, { force: true })
@@ -39,17 +47,17 @@ const child = spawn(exe, args, {
   stdio: 'inherit'
 })
 
+child.on('error', (e) => fail(`Couldn't start ${exe}: ${e.message}`))
+
 const timer = setTimeout(() => {
-  console.error(`App did not finish within ${TIMEOUT_MS / 1000} s`)
   child.kill()
-  process.exit(1)
+  fail(`App did not finish within ${TIMEOUT_MS / 1000} s`)
 }, TIMEOUT_MS)
 
-child.on('exit', (code) => {
+child.on('exit', (code, signal) => {
   clearTimeout(timer)
   if (!existsSync(reportPath)) {
-    console.error(`App exited (code ${code}) without writing ${reportPath}`)
-    process.exit(1)
+    fail(`App exited (code ${code}, signal ${signal}) without writing its report`)
   }
   const report = JSON.parse(readFileSync(reportPath, 'utf8'))
   console.log(JSON.stringify(report, null, 2))
@@ -64,5 +72,7 @@ child.on('exit', (code) => {
     ['multi-threaded engine replied', threaded?.ok === true]
   ]
   for (const [name, pass] of checks) console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}`)
-  process.exit(checks.every(([, pass]) => pass) ? 0 : 1)
+  const failed = checks.filter(([, pass]) => !pass).map(([name]) => name)
+  if (failed.length) fail(`Failed: ${failed.join(', ')}. Report: ${JSON.stringify(report)}`)
+  process.exit(0)
 })
