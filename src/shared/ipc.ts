@@ -1,5 +1,6 @@
 // Types shared by the main process, the preload script and the renderer.
 
+import type { ReviewedMove } from '../core/review/reviewClassifier'
 import type { Settings } from './settings'
 
 export interface DbStatus {
@@ -60,6 +61,23 @@ export interface AttemptResult {
   line: StoredLine
 }
 
+/** A spar game to save; with an id, an update of that game. */
+export interface GameInput {
+  id?: number
+  pgn: string
+  botElo: number
+}
+
+export interface StoredGame {
+  id: number
+  /** ISO time it was first saved. */
+  at: string
+  pgn: string
+  botElo: number | null
+  /** Null until the post-game review finishes. */
+  review: ReviewedMove[] | null
+}
+
 /** IPC channel names, shared so main and preload can't drift apart. */
 export const IPC = {
   dbStatus: 'db:status',
@@ -67,7 +85,10 @@ export const IPC = {
   getRepertoire: 'repertoires:get',
   recordAttempt: 'progress:record-attempt',
   getSettings: 'settings:get',
-  updateSettings: 'settings:update'
+  updateSettings: 'settings:update',
+  saveGame: 'games:save',
+  setGameReview: 'games:set-review',
+  listGames: 'games:list'
 } as const
 
 /** The API the preload script exposes to the renderer as `window.api`. */
@@ -81,4 +102,9 @@ export interface AppApi {
   getSettings(): Promise<Settings>
   /** Saves the given settings and returns them all. Rejects a bad value, saving nothing. */
   updateSettings(changes: Partial<Settings>): Promise<Settings>
+  /** Saves a spar game (or updates one, given its id) and returns its id. */
+  saveGame(game: GameInput): Promise<number>
+  setGameReview(id: number, review: ReviewedMove[]): Promise<void>
+  /** The most recent games first. */
+  listGames(limit?: number): Promise<StoredGame[]>
 }

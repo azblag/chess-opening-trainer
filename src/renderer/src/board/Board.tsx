@@ -18,9 +18,15 @@ export interface BoardProps {
   check: boolean
   /** Change this to redraw the position from `fen`, e.g. after a cancelled promotion. */
   syncKey?: number
-  /** Arrows drawn by the app (hints), as from/to squares. */
-  arrows?: readonly { from: string; to: string }[]
+  /** Arrows drawn by the app, as from/to squares: hints and better moves in brass, a move played in red. */
+  arrows?: readonly BoardArrow[]
   onMove(from: string, to: string): void
+}
+
+export interface BoardArrow {
+  from: string
+  to: string
+  brush?: 'hint' | 'played'
 }
 
 const prefersReducedMotion = (): boolean =>
@@ -57,6 +63,13 @@ export function Board(props: BoardProps): React.JSX.Element {
       opacity: 0.85,
       lineWidth: 11
     }
+    // A red arrow for the move actually played, shown beside the better one in a review.
+    api.state.drawable.brushes.played = {
+      key: 'played',
+      color: '#d6604a',
+      opacity: 0.8,
+      lineWidth: 9
+    }
     apiRef.current = api
     return () => {
       api.destroy()
@@ -83,7 +96,11 @@ export function Board(props: BoardProps): React.JSX.Element {
 
   useEffect(() => {
     apiRef.current?.setAutoShapes(
-      (arrows ?? []).map((a) => ({ orig: a.from as Key, dest: a.to as Key, brush: 'hint' }))
+      (arrows ?? []).map((a) => ({
+        orig: a.from as Key,
+        dest: a.to as Key,
+        brush: a.brush ?? 'hint'
+      }))
     )
   }, [arrows])
 
