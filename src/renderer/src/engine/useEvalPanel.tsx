@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { evalDisplay } from '../../../core/engine/evalDisplay'
 import type { Color, GameStatus } from '../../../core/game'
-import { getEngine } from './engine'
 import { EngineReadout } from './EngineReadout'
 import { EvalBar } from './EvalBar'
 import { useEngineState, useLiveEval } from './useEngine'
@@ -46,7 +45,6 @@ export function useEvalPanel(
       score={isOver ? shown?.text : shown && !shown.stale ? shown.text : undefined}
       depth={isOver || shown?.stale ? undefined : shown?.depth}
       onToggle={() => setShowEval((v) => !v)}
-      onRestart={() => getEngine().restart()}
     />
   )
 

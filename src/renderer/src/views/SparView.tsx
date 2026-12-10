@@ -18,6 +18,7 @@ import { PromotionPicker } from '../board/PromotionPicker'
 import type { PromotionPiece } from '../board/useChessGame'
 import { getEngine } from '../engine/engine'
 import { useEvalPanel } from '../engine/useEvalPanel'
+import { useMoveBrowser } from '../board/useMoveBrowser'
 import { MoveList } from '../panel/MoveList'
 import { ReviewPanel } from '../review/ReviewPanel'
 import { useGameReview } from '../review/useGameReview'
@@ -30,6 +31,7 @@ const BOT_MIN_DELAY_MS = 550
 const BEST_MOVE_MS = 600
 
 const NO_MOVES = new Map<string, string[]>()
+const NO_ARROWS: BoardArrow[] = []
 
 const sideName = (c: Color): string => (c === 'white' ? 'White' : 'Black')
 
@@ -195,6 +197,10 @@ export function SparView(props: Props): React.JSX.Element {
   const showPlayOn = spar.end?.kind === 'limit' && dismissed !== spar
   const closePlayOn = useCallback(() => setDismissed(spar), [spar])
 
+  // ←/→ step through the game; a reviewed move on the board takes precedence.
+  const browse = useMoveBrowser(sans, !pendingPromotion && !showPlayOn)
+  const browsing = !inspected && browse.ply !== null
+
   const again = (): void => {
     setPendingPromotion(null)
     setBest(null)
@@ -226,14 +232,14 @@ export function SparView(props: Props): React.JSX.Element {
       board={
         <>
           <Board
-            fen={boardFen}
+            fen={browsing ? browse.fen! : boardFen}
             orientation={userColor}
             turnColor={turnColor(chess)}
-            dests={dests}
-            lastMove={lastMove}
-            check={chess.inCheck()}
+            dests={browsing ? NO_MOVES : dests}
+            lastMove={browsing ? browse.lastMove : lastMove}
+            check={browsing ? browse.check : chess.inCheck()}
             syncKey={syncKey}
-            arrows={arrows}
+            arrows={browsing ? NO_ARROWS : arrows}
             onMove={onMove}
           />
           {showPlayOn && (
@@ -283,7 +289,16 @@ export function SparView(props: Props): React.JSX.Element {
 
           {evalPanel.readout}
 
-          <MoveList sans={sans} notes={bookNotes} marks={marks} />
+          <MoveList
+            sans={sans}
+            notes={bookNotes}
+            marks={marks}
+            viewing={inspected ? null : browse.ply}
+            onSelect={(ply) => {
+              setSelected(null)
+              browse.go(ply)
+            }}
+          />
 
           <div className="panel__controls">
             {phase === 'over' ? (

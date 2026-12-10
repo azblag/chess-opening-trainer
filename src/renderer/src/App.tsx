@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { EngineBanner } from './engine/EngineBanner'
 import { ModeSwitch, type Mode } from './panel/ModeSwitch'
 import { useRepertoire } from './repertoire/useRepertoire'
 import { EngineSpikePanel } from './spike/EngineSpikePanel'
@@ -51,7 +52,8 @@ function App(): React.JSX.Element {
   }
 
   return (
-    <>
+    <div className="app">
+      <EngineBanner />
       {mode === 'home' ? (
         <HomeView
           modeSwitch={modeSwitch}
@@ -66,7 +68,7 @@ function App(): React.JSX.Element {
         <ImportView modeSwitch={modeSwitch} onDrill={drillRepertoire} />
       )}
       {showEngineSpike && <EngineSpikePanel />}
-    </>
+    </div>
   )
 }
 

@@ -39,6 +39,10 @@ test.describe('Off-book moves', () => {
       const feedback = page.locator('.feedback')
       await expect(feedback).toContainText('✗', { timeout: 15_000 })
       await expect(feedback).toContainText('d4 isn’t in your book. Try again.')
+      // The banner says what still works, and offers a restart.
+      const banner = page.getByRole('alert').filter({ hasText: 'The engine stopped.' })
+      await expect(banner).toContainText('Drills still check your moves against the book')
+      await expect(banner.getByRole('button', { name: 'Restart engine' })).toBeVisible()
     } finally {
       if (existsSync(hidden)) renameSync(hidden, engineDir)
     }

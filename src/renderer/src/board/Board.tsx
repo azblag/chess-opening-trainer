@@ -71,7 +71,17 @@ export function Board(props: BoardProps): React.JSX.Element {
       lineWidth: 9
     }
     apiRef.current = api
+
+    // chessground caches where the board is and how big; it only re-measures on a window
+    // resize. Re-measure whenever the board's own size changes (the eval bar shown or
+    // hidden, the panel growing).
+    const observer = new ResizeObserver(() => {
+      api.state.dom.bounds.clear()
+      document.body.dispatchEvent(new Event('chessground.resize'))
+    })
+    observer.observe(elRef.current)
     return () => {
+      observer.disconnect()
       api.destroy()
       apiRef.current = null
     }
