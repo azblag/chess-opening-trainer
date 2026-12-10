@@ -18,10 +18,10 @@ test.describe('Drill', () => {
     expect(pageErrors).toEqual([])
   })
 
-  test('rejects a move outside the book, then accepts the book move', async ({ page }) => {
-    await clickMove(page, 'a2a3')
+  test('rejects a bad move outside the book, then accepts the book move', async ({ page }) => {
+    await clickMove(page, 'g2g4')
     await expect(page.locator('.feedback')).toContainText('✗')
-    await expect(page.locator('.feedback')).toContainText('a3 isn’t in your book')
+    await expect(page.locator('.feedback')).toContainText('g4 costs')
     expect(await playedMoves(page)).toEqual([])
 
     // The board must still take moves after a rejection (a past bug froze it).

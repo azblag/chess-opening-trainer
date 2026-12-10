@@ -3,6 +3,7 @@ import type Database from 'better-sqlite3'
 import { IPC, type DbStatus } from '../../shared/ipc'
 import { recordAttempt } from './progress'
 import { getRepertoire, listRepertoires } from './repertoires'
+import { getSettings, updateSettings } from './settings'
 
 /** The database calls the renderer may make. They reject if the database failed to open. */
 export function registerDatabaseIpc(db: Database.Database | null, status: DbStatus): void {
@@ -23,5 +24,10 @@ export function registerDatabaseIpc(db: Database.Database | null, status: DbStat
       throw new Error('Invalid attempt')
     }
     return recordAttempt(need(), { lineId, mistakes })
+  })
+  ipcMain.handle(IPC.getSettings, () => getSettings(need()))
+  ipcMain.handle(IPC.updateSettings, (_event, changes: unknown) => {
+    if (typeof changes !== 'object' || changes === null) throw new Error('Invalid settings')
+    return updateSettings(need(), changes)
   })
 }

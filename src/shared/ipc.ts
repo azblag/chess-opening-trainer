@@ -1,5 +1,7 @@
 // Types shared by the main process, the preload script and the renderer.
 
+import type { Settings } from './settings'
+
 export interface DbStatus {
   ok: boolean
   path: string
@@ -63,7 +65,9 @@ export const IPC = {
   dbStatus: 'db:status',
   listRepertoires: 'repertoires:list',
   getRepertoire: 'repertoires:get',
-  recordAttempt: 'progress:record-attempt'
+  recordAttempt: 'progress:record-attempt',
+  getSettings: 'settings:get',
+  updateSettings: 'settings:update'
 } as const
 
 /** The API the preload script exposes to the renderer as `window.api`. */
@@ -74,4 +78,7 @@ export interface AppApi {
   getRepertoire(id: number): Promise<RepertoireData | null>
   /** Saves a finished drill and reschedules its line. */
   recordAttempt(attempt: AttemptInput): Promise<AttemptResult>
+  getSettings(): Promise<Settings>
+  /** Saves the given settings and returns them all. Rejects a bad value, saving nothing. */
+  updateSettings(changes: Partial<Settings>): Promise<Settings>
 }

@@ -1,13 +1,16 @@
-// A strict drill: the user plays their side of a repertoire, the bot answers with book
-// moves, and anything not in the book is rejected so the user tries again.
+// A drill: the user plays their side of a repertoire, the bot answers with book moves,
+// and a move outside the book is judged (see judge/moveJudge) before the user retries.
 // The state is immutable; each step returns a new one.
 
 import { Chess } from 'chess.js'
+import type { Judgement } from '../judge/moveJudge'
 import type { RepertoireNode, RepertoireTree } from '../repertoire/RepertoireTree'
 
 export type DrillPhase =
   /** The user is to play a book move. */
   | 'user'
+  /** An off-book move is being judged by the engine; the board waits. */
+  | 'judging'
   /** The bot is to reply. */
   | 'bot'
   /** The line has ended. */
@@ -15,14 +18,18 @@ export type DrillPhase =
 
 export type DrillFeedback =
   | { kind: 'correct'; san: string }
-  | { kind: 'wrong'; san: string }
+  | { kind: 'judging'; san: string }
+  /** Off-book, but about as good as the book move: not a mistake. */
+  | { kind: 'playable'; san: string; bookSans: string[] }
+  /** Off-book and worse. The drop and refutation are there when the engine judged it. */
+  | { kind: 'wrong'; san: string; lossCp?: number; refutation?: string }
   | { kind: 'hint'; sans: string[] }
   | null
 
 export interface DrillState {
   node: RepertoireNode
   phase: DrillPhase
-  /** Wrong moves plus hints taken. */
+  /** Wrong moves plus hints taken (playable off-book moves don't count). */
   mistakes: number
   feedback: DrillFeedback
   /** The book moves to show as arrows after a hint, until the user moves. */
@@ -47,7 +54,8 @@ export function startDrill(tree: RepertoireTree): DrillState {
 
 /**
  * Checks the user's move against the book. Any book move counts, so a repertoire with
- * two moves for the user at one position accepts both. Illegal moves change nothing.
+ * two moves for the user at one position accepts both. A move outside the book moves
+ * to the 'judging' phase until resolveJudgement. Illegal moves change nothing.
  */
 export function playUserMove(tree: RepertoireTree, state: DrillState, move: UserMove): DrillState {
   if (state.phase !== 'user') return state
@@ -60,7 +68,7 @@ export function playUserMove(tree: RepertoireTree, state: DrillState, move: User
 
   const next = tree.child(state.node, san)
   if (!next) {
-    return { ...state, mistakes: state.mistakes + 1, feedback: { kind: 'wrong', san }, hint: [] }
+    return { ...state, phase: 'judging', feedback: { kind: 'judging', san }, hint: [] }
   }
   return {
     ...state,
@@ -68,6 +76,32 @@ export function playUserMove(tree: RepertoireTree, state: DrillState, move: User
     phase: phaseAt(tree, next),
     feedback: { kind: 'correct', san },
     hint: []
+  }
+}
+
+/** Applies the judge's verdict on the off-book move; the user then tries again. */
+export function resolveJudgement(state: DrillState, judgement: Judgement): DrillState {
+  if (state.phase !== 'judging') return state
+  if (judgement.kind === 'playable') {
+    return {
+      ...state,
+      phase: 'user',
+      feedback: { kind: 'playable', san: judgement.san, bookSans: judgement.bookSans }
+    }
+  }
+  return {
+    ...state,
+    phase: 'user',
+    mistakes: state.mistakes + 1,
+    feedback:
+      judgement.kind === 'mistake'
+        ? {
+            kind: 'wrong',
+            san: judgement.san,
+            lossCp: judgement.lossCp,
+            ...(judgement.refutation ? { refutation: judgement.refutation } : {})
+          }
+        : { kind: 'wrong', san: judgement.san }
   }
 }
 

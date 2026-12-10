@@ -232,7 +232,7 @@ button {
 /* ---- Drill feedback: one line under the status, never jumps in height ---- */
 
 .feedback {
-  min-height: calc(1.5em * 2 + 20px);
+  min-height: calc(1.5em * 3 + 20px);
   padding: 10px 0;
   border-bottom: 1px solid var(--rule);
   color: var(--muted);
@@ -244,6 +244,10 @@ button {
 
 .feedback--correct .feedback__mark {
   color: var(--brass);
+}
+
+.feedback--playable {
+  color: var(--paper);
 }
 
 .feedback--wrong {

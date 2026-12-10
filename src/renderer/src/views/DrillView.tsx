@@ -4,17 +4,21 @@ import {
   drillMoves,
   playBotMove,
   playUserMove,
+  resolveJudgement,
   showHint,
   startDrill,
   type DrillState
 } from '../../../core/drill/drill'
 import { gameStatus, isPromotionMove, legalDests, turnColor } from '../../../core/game'
+import { DEFAULT_JUDGE, judgeMove } from '../../../core/judge/moveJudge'
 import type { RepertoireNode } from '../../../core/repertoire/RepertoireTree'
 import { chooseUrgentReply } from '../../../core/scheduler/chooseReply'
 import type { StoredLine } from '../../../shared/ipc'
+import { DEFAULT_SETTINGS } from '../../../shared/settings'
 import { Board } from '../board/Board'
 import { PromotionPicker } from '../board/PromotionPicker'
 import type { PromotionPiece } from '../board/useChessGame'
+import { getEngine } from '../engine/engine'
 import { useEvalPanel } from '../engine/useEvalPanel'
 import { MoveList } from '../panel/MoveList'
 import type { LoadedRepertoire } from '../repertoire/useRepertoire'
@@ -55,6 +59,16 @@ export function DrillView({
   )
   // Bumped to put a rejected move back: the position itself hasn't changed.
   const [syncKey, setSyncKey] = useState(0)
+  const [thresholdPawns, setThresholdPawns] = useState(DEFAULT_SETTINGS.offBookThresholdPawns)
+
+  useEffect(() => {
+    window.api
+      .getSettings()
+      .then((s) => setThresholdPawns(s.offBookThresholdPawns))
+      .catch(() => {
+        // Keep the default.
+      })
+  }, [])
 
   const { node, phase } = drill
   const chess = useMemo(() => new Chess(node.fen), [node])
@@ -81,6 +95,24 @@ export function DrillView({
     )
     return () => clearTimeout(timer)
   }, [phase, node, tree, lines])
+
+  // An off-book move: let the engine judge it. With the engine down, the judge
+  // answers at once with "unjudged", which counts as a plain wrong move.
+  useEffect(() => {
+    const feedback = drill.feedback
+    if (phase !== 'judging' || feedback?.kind !== 'judging') return
+    const judging = drill
+    let cancelled = false
+    judgeMove(judging.node, feedback.san, getEngine(), {
+      ...DEFAULT_JUDGE,
+      thresholdCp: Math.round(thresholdPawns * 100)
+    }).then((judgement) => {
+      if (!cancelled) setDrill((d) => (d === judging ? resolveJudgement(d, judgement) : d))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [phase, drill, thresholdPawns])
 
   // When a line ends, save the result and reschedule the line.
   useEffect(() => {
@@ -130,13 +162,14 @@ export function DrillView({
     setDrill(startDrill(tree))
   }
 
-  const evalPanel = useEvalPanel(node.fen, status, opening.color, false)
+  // The live eval pauses while a move is judged, so the judge isn't queued behind it.
+  const evalPanel = useEvalPanel(node.fen, status, opening.color, false, phase === 'judging')
   const opponent = opening.color === 'white' ? 'black' : 'white'
 
   const statusLine =
     phase === 'done'
       ? 'Line complete'
-      : phase === 'user'
+      : phase === 'user' || phase === 'judging'
         ? `Your move as ${sideName(opening.color)}`
         : `${sideName(opponent)} is replying`
 
@@ -177,7 +210,7 @@ export function DrillView({
             {statusLine}
           </p>
 
-          <Feedback drill={drill} saved={saved} />
+          <Feedback drill={drill} saved={saved} opponent={sideName(opponent)} />
 
           {evalPanel.readout}
 
@@ -213,7 +246,36 @@ function nextReview(saved: SaveState): string {
   }
 }
 
-function Feedback({ drill, saved }: { drill: DrillState; saved: SaveState }): React.JSX.Element {
+/** "e4", or "c5 or e5", with each move set as a move. */
+function MoveNames({ sans }: { sans: string[] }): React.JSX.Element {
+  return (
+    <>
+      {sans.map((san, i) => (
+        <span key={san}>
+          {i > 0 && (i === sans.length - 1 ? ' or ' : ', ')}
+          <span className="feedback__san">{san}</span>
+        </span>
+      ))}
+    </>
+  )
+}
+
+/** A judged loss in words: "0.85 pawns", or that it loses by force. */
+function lossText(lossCp: number): string {
+  if (lossCp >= 10_000) return 'walks into a forced mate'
+  const pawns = (lossCp / 100).toFixed(2)
+  return `costs ${pawns} ${pawns === '1.00' ? 'pawn' : 'pawns'} against your line`
+}
+
+function Feedback({
+  drill,
+  saved,
+  opponent
+}: {
+  drill: DrillState
+  saved: SaveState
+  opponent: string
+}): React.JSX.Element {
   const { feedback, phase, mistakes } = drill
   let content: React.ReactNode = null
   let tone = ''
@@ -246,21 +308,43 @@ function Feedback({ drill, saved }: { drill: DrillState; saved: SaveState }): Re
         <span className="feedback__mark" aria-hidden="true">
           ✗
         </span>
-        <span className="feedback__san">{feedback.san}</span> isn’t in your book. Try again.
+        <span className="feedback__san">{feedback.san}</span>{' '}
+        {feedback.lossCp === undefined ? (
+          'isn’t in your book.'
+        ) : (
+          <>
+            {lossText(feedback.lossCp)}.
+            {feedback.refutation && (
+              <>
+                {' '}
+                {opponent} would answer <span className="feedback__san">{feedback.refutation}</span>
+                .
+              </>
+            )}
+          </>
+        )}{' '}
+        Try again.
+      </>
+    )
+  } else if (feedback?.kind === 'judging') {
+    content = (
+      <>
+        Checking <span className="feedback__san">{feedback.san}</span>…
+      </>
+    )
+  } else if (feedback?.kind === 'playable') {
+    tone = 'playable'
+    content = (
+      <>
+        <span className="feedback__san">{feedback.san}</span> is a good move, but your line is{' '}
+        <MoveNames sans={feedback.bookSans} />. Try again.
       </>
     )
   } else if (feedback?.kind === 'hint') {
-    const moves = feedback.sans
     content = (
       <>
-        {moves.length === 1 ? 'Your book move is ' : 'Your book moves are '}
-        {moves.map((san, i) => (
-          <span key={san}>
-            {i > 0 && (i === moves.length - 1 ? ' or ' : ', ')}
-            <span className="feedback__san">{san}</span>
-          </span>
-        ))}
-        .
+        {feedback.sans.length === 1 ? 'Your book move is ' : 'Your book moves are '}
+        <MoveNames sans={feedback.sans} />.
       </>
     )
   }
