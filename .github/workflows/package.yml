@@ -2,9 +2,11 @@ name: Package
 
 # Builds the installers on Windows, macOS and Linux, launches each packaged app in
 # smoke-test mode (SQLite + Stockfish must work), and uploads the installers as artifacts.
-# Runs when packaging-related files change, or by hand from the Actions tab.
+# Runs when packaging-related files change, by hand from the Actions tab, and from the
+# Release workflow, which publishes what it builds.
 
 on:
+  workflow_call:
   workflow_dispatch:
   pull_request:
     paths:
@@ -18,9 +20,11 @@ on:
       - 'src/main/**'
       - 'src/preload/**'
       - '.github/workflows/package.yml'
+      - '.github/workflows/release.yml'
 
 concurrency:
-  group: package-${{ github.ref }}
+  # Called from Release, this runs inside that workflow's group instead.
+  group: package-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -79,6 +83,10 @@ jobs:
       - name: Smoke test packaged app
         if: runner.os != 'Linux'
         run: npm run smoke:packaged
+
+      - name: Smoke test the Intel build under Rosetta (macOS)
+        if: runner.os == 'macOS'
+        run: npm run smoke:packaged -- mac
 
       - name: Upload installers
         uses: actions/upload-artifact@v4

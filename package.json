@@ -1,6 +1,6 @@
 {
   "name": "chess-opening-trainer",
-  "version": "0.1.0",
+  "version": "0.9.0",
   "private": true,
   "description": "Desktop chess opening trainer: drill your repertoire with spaced repetition, then spar against Stockfish.",
   "main": "./out/main/index.js",
