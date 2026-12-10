@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { RepertoireTree } from '../repertoire/RepertoireTree'
 import {
-  chooseReply,
   drillMoves,
   playBotMove,
   playUserMove,
@@ -114,20 +113,5 @@ describe('hints', () => {
     const tree = blackTree()
     const start = startDrill(tree)
     expect(showHint(start)).toBe(start)
-  })
-})
-
-describe('chooseReply', () => {
-  it('picks among the book replies', () => {
-    const tree = whiteTree()
-    const afterE4 = tree.nodeAt(['e4'])!
-    expect(chooseReply(afterE4, () => 0)).toBe('e5')
-    expect(chooseReply(afterE4, () => 0.99)).toBe('c5')
-    expect(chooseReply(afterE4, () => 1)).toBe('c5')
-  })
-
-  it('throws at a leaf', () => {
-    const tree = whiteTree()
-    expect(() => chooseReply(tree.nodeAt(['e4', 'c5', 'Nf3'])!)).toThrow()
   })
 })

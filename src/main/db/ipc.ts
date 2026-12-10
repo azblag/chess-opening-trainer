@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import type Database from 'better-sqlite3'
 import { IPC, type DbStatus } from '../../shared/ipc'
+import { recordAttempt } from './progress'
 import { getRepertoire, listRepertoires } from './repertoires'
 
 /** The database calls the renderer may make. They reject if the database failed to open. */
@@ -15,5 +16,12 @@ export function registerDatabaseIpc(db: Database.Database | null, status: DbStat
   ipcMain.handle(IPC.getRepertoire, (_event, id: unknown) => {
     if (typeof id !== 'number' || !Number.isInteger(id)) throw new Error('Invalid repertoire id')
     return getRepertoire(need(), id)
+  })
+  ipcMain.handle(IPC.recordAttempt, (_event, attempt: unknown) => {
+    const { lineId, mistakes } = (attempt ?? {}) as Record<string, unknown>
+    if (typeof lineId !== 'number' || typeof mistakes !== 'number') {
+      throw new Error('Invalid attempt')
+    }
+    return recordAttempt(need(), { lineId, mistakes })
   })
 }

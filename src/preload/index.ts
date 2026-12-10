@@ -6,7 +6,8 @@ import { IPC, type AppApi } from '../shared/ipc'
 const api: AppApi = {
   getDbStatus: () => ipcRenderer.invoke(IPC.dbStatus),
   listRepertoires: () => ipcRenderer.invoke(IPC.listRepertoires),
-  getRepertoire: (id) => ipcRenderer.invoke(IPC.getRepertoire, id)
+  getRepertoire: (id) => ipcRenderer.invoke(IPC.getRepertoire, id),
+  recordAttempt: (attempt) => ipcRenderer.invoke(IPC.recordAttempt, attempt)
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

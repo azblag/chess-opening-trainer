@@ -260,6 +260,10 @@ button {
   font-weight: 600;
 }
 
+.feedback__next {
+  color: var(--muted);
+}
+
 .feedback__san {
   font-family: var(--font-book);
   font-weight: 600;

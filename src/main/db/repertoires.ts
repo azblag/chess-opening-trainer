@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import type Database from 'better-sqlite3'
 import { buildOpeningTree, type CuratedOpening } from '../../core/openings'
 import type { RepertoireNode } from '../../core/repertoire/RepertoireTree'
-import type { RepertoireData, RepertoireSummary } from '../../shared/ipc'
+import type { RepertoireData, RepertoireSummary, StoredLine } from '../../shared/ipc'
 
 export interface SyncResult {
   /** Openings created or updated. Unchanged ones are skipped. */
@@ -152,9 +152,17 @@ export function getRepertoire(db: Database.Database, id: number): RepertoireData
     .all(id)
   const root = rows.find((r) => r.parentId === null)
   if (!root) return null
+  const lines = db
+    .prepare<[number], StoredLine>(
+      `SELECT id, leaf_node_id AS leafNodeId, ease, interval_days AS intervalDays,
+              due_at AS dueAt, reps, lapses
+       FROM lines WHERE repertoire_id = ? ORDER BY id`
+    )
+    .all(id)
   return {
     ...summary,
     rootId: root.id,
+    lines,
     moves: rows
       .filter((r) => r.parentId !== null)
       .map((r) => ({

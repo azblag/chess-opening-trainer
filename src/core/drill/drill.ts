@@ -91,17 +91,6 @@ export function showHint(state: DrillState): DrillState {
   }
 }
 
-/**
- * Picks the bot's reply among the book moves. Uniform for now; the scheduler (task 11)
- * will prefer the user's weakest or most overdue branch.
- */
-export function chooseReply(node: RepertoireNode, random: () => number = Math.random): string {
-  const options = node.children
-  if (options.length === 0) throw new Error('No book reply to choose from')
-  const pick = options[Math.min(options.length - 1, Math.floor(random() * options.length))]
-  return pick.san ?? ''
-}
-
 /** The moves played so far, in SAN. */
 export function drillMoves(tree: RepertoireTree, state: DrillState): string[] {
   return tree.path(state.node).map((n) => n.san ?? '')

@@ -1,5 +1,5 @@
 import { buildOpeningTree, curatedOpenings } from '../src/core/openings'
-import { clickMove, expect, playedMoves, test } from './fixtures'
+import { clickMove, expect, playToEnd, playedMoves, test } from './fixtures'
 
 // The app opens on a drill of the first curated opening.
 const opening = curatedOpenings[0]
@@ -35,24 +35,9 @@ test.describe('Drill', () => {
     page,
     pageErrors
   }) => {
-    const status = page.locator('.panel__status')
-
-    for (let turn = 0; turn < 40; turn++) {
-      await expect(status).toHaveText(/^(Your move|Line complete)/)
-      if ((await status.innerText()) === 'Line complete') break
-
-      const moves = await playedMoves(page)
-      const node = tree.nodeAt(moves)
-      if (!node) throw new Error(`Left the book: ${moves.join(' ')}`)
-      const next = node.children[0]
-      await clickMove(page, next.uci!)
-      // Wait for the move to land in the list before reading the next turn.
-      await expect.poll(() => playedMoves(page)).toHaveLength(moves.length + 1)
-    }
-
-    await expect(status).toHaveText('Line complete')
-    await expect(page.locator('.feedback')).toHaveText('Every move from memory. Well played.')
-    const line = (await playedMoves(page)).join(' ')
+    const line = await playToEnd(page, tree)
+    await expect(page.locator('.feedback')).toContainText('Every move from memory. Well played.')
+    await expect(page.locator('.feedback')).toContainText('Next review in 1 day.')
     expect(tree.lines().map((l) => l.key)).toContain(line)
     await expect(page.getByRole('button', { name: 'Drill again' })).toBeVisible()
     expect(pageErrors).toEqual([])

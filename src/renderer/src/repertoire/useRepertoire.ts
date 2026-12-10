@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { treeFromMoves } from '../../../core/repertoire/fromMoves'
 import type { RepertoireNode, RepertoireTree } from '../../../core/repertoire/RepertoireTree'
-import type { RepertoireSummary } from '../../../shared/ipc'
+import type { RepertoireSummary, StoredLine } from '../../../shared/ipc'
 
 export interface LoadedRepertoire {
   summary: RepertoireSummary
   tree: RepertoireTree
   nodeIds: Map<RepertoireNode, number>
+  /** Each line's schedule, as loaded. */
+  lines: StoredLine[]
 }
 
 export type RepertoireLoad =
@@ -38,7 +40,7 @@ export function useRepertoire(id?: number): RepertoireLoad {
         description: data.description,
         lineCount: data.lineCount
       }
-      return { kind: 'ready', repertoire: { summary, tree, nodeIds } }
+      return { kind: 'ready', repertoire: { summary, tree, nodeIds, lines: data.lines } }
     }
     run()
       .catch((e: unknown): RepertoireLoad => ({
