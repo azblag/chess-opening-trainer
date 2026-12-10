@@ -19,12 +19,14 @@ export function useEvalPanel(
   fen: string,
   status: GameStatus,
   orientation: Color,
-  initiallyShown: boolean
+  initiallyShown: boolean,
+  /** Stops the live search for now (the engine is needed elsewhere). */
+  paused = false
 ): EvalPanel {
   const [showEval, setShowEval] = useState(initiallyShown)
   const engineState = useEngineState()
   const isOver = status.kind === 'checkmate' || status.kind === 'draw'
-  const live = useLiveEval(fen, showEval && !isOver)
+  const live = useLiveEval(fen, showEval && !isOver && !paused)
   const shown = showEval ? evalDisplay(status, fen, live) : null
   const noEval = engineState === 'down' && !isOver
 

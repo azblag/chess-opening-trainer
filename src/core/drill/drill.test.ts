@@ -4,6 +4,7 @@ import {
   drillMoves,
   playBotMove,
   playUserMove,
+  resolveJudgement,
   showHint,
   startDrill,
   type DrillState
@@ -39,16 +40,63 @@ describe('a drill as White', () => {
     expect(drillMoves(tree, state)).toEqual(['e4'])
   })
 
-  it('rejects a move outside the book, stays put and counts a mistake', () => {
+  it('sends a move outside the book to the judge, staying put meanwhile', () => {
     const tree = whiteTree()
     const start = startDrill(tree)
     const state = playUserMove(tree, start, { from: 'd2', to: 'd4' })
     expect(state.node).toBe(start.node)
     expect(state).toMatchObject({
+      phase: 'judging',
+      mistakes: 0,
+      feedback: { kind: 'judging', san: 'd4' }
+    })
+    // No moves while the judge works.
+    expect(playUserMove(tree, state, { from: 'e2', to: 'e4' })).toBe(state)
+  })
+
+  it('lets a playable move go without a mistake', () => {
+    const tree = whiteTree()
+    const judging = playUserMove(tree, startDrill(tree), { from: 'd2', to: 'd4' })
+    const state = resolveJudgement(judging, {
+      kind: 'playable',
+      san: 'd4',
+      bookSans: ['e4'],
+      lossCp: 10
+    })
+    expect(state).toMatchObject({
+      phase: 'user',
+      mistakes: 0,
+      feedback: { kind: 'playable', san: 'd4', bookSans: ['e4'] }
+    })
+  })
+
+  it('counts a judged mistake, with its drop and refutation', () => {
+    const tree = whiteTree()
+    const judging = playUserMove(tree, startDrill(tree), { from: 'g2', to: 'g4' })
+    const state = resolveJudgement(judging, {
+      kind: 'mistake',
+      san: 'g4',
+      bookSans: ['e4'],
+      lossCp: 110,
+      refutation: 'd5'
+    })
+    expect(state).toMatchObject({
+      phase: 'user',
+      mistakes: 1,
+      feedback: { kind: 'wrong', san: 'g4', lossCp: 110, refutation: 'd5' }
+    })
+  })
+
+  it('counts an unjudged move (engine down) as a plain wrong move', () => {
+    const tree = whiteTree()
+    const judging = playUserMove(tree, startDrill(tree), { from: 'd2', to: 'd4' })
+    const state = resolveJudgement(judging, { kind: 'unjudged', san: 'd4', bookSans: ['e4'] })
+    expect(state).toMatchObject({
       phase: 'user',
       mistakes: 1,
       feedback: { kind: 'wrong', san: 'd4' }
     })
+    expect(resolveJudgement(state, { kind: 'unjudged', san: 'd4', bookSans: [] })).toBe(state)
   })
 
   it('ignores illegal moves and moves made out of turn', () => {
@@ -90,7 +138,7 @@ describe('a drill as Black', () => {
     const afterE4 = playBotMove(tree, startDrill(tree), 'e4')
     expect(playUserMove(tree, afterE4, { from: 'c7', to: 'c5' }).feedback?.kind).toBe('correct')
     expect(playUserMove(tree, afterE4, { from: 'e7', to: 'e5' }).feedback?.kind).toBe('correct')
-    expect(playUserMove(tree, afterE4, { from: 'd7', to: 'd5' }).feedback?.kind).toBe('wrong')
+    expect(playUserMove(tree, afterE4, { from: 'd7', to: 'd5' }).feedback?.kind).toBe('judging')
   })
 })
 

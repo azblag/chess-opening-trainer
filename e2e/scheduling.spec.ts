@@ -11,7 +11,7 @@ test('a missed line comes back on the next drill, and a passed one makes way', a
   const drillAgain = page.getByRole('button', { name: 'Drill again' })
 
   // Drill 1: one wrong move, so the line fails.
-  await clickMove(page, 'a2a3')
+  await clickMove(page, 'g2g4')
   await expect(feedback).toContainText('✗')
   const missed = await playToEnd(page, tree)
   await expect(feedback).toContainText('Finished with 1 mistake.')
