@@ -1,6 +1,6 @@
 # Chess Opening Trainer — Spec
 
-_Date: 2026-12-09 · Status: Draft (awaiting approval)_
+_Date: 2026-12-09 · Status: In Progress
 
 ## Summary
 
@@ -182,7 +182,7 @@ A sleek desktop app for learning chess openings. You drill a repertoire line mov
 
 The order builds a thin working slice first (board → engine → one drill), then adds features. Each task is its own branch and PR.
 
-- [ ] 1. **Repo setup:** electron-vite + TypeScript scaffold, `.gitignore`, GPL-3.0 LICENSE, README stub, ESLint/Prettier, Conventional Commits note — _done when: `npm run dev` opens an empty window and the repo is pushed to GitHub_ — _local part done (React renderer chosen); push to GitHub pending_
+- [x] 1. **Repo setup:** electron-vite + TypeScript scaffold, `.gitignore`, GPL-3.0 LICENSE, README stub, ESLint/Prettier, Conventional Commits note — _done when: `npm run dev` opens an empty window and the repo is pushed to GitHub_ — _React renderer chosen_
 - [ ] 2. **CI:** Vitest + GitHub Actions (typecheck, lint, test) on push/PR — _done when: CI is green on a trivial test and the badge shows in the README_
 - [ ] 3. **Spike: Stockfish wasm in a Web Worker** inside Electron. Get a bestmove for the start position and confirm whether the threaded build works — _done when: the engine replies in the dev app; findings noted in the README or an ADR_
 - [ ] 4. **Spike: packaging.** electron-builder + better-sqlite3 build and launch on Windows, with the CI matrix building all 3 OSes as artifacts — _done when: an installer downloaded from CI opens the app and creates the DB_

@@ -39,6 +39,7 @@ The squash-merge commit title on `main` should follow the same format.
 ## Before pushing
 
 ```bash
+npm test
 npm run lint
 npm run typecheck
 npm run format
