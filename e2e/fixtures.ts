@@ -3,11 +3,13 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import {
   _electron as electron,
+  expect,
   test as base,
   type ElectronApplication,
   type Page
 } from '@playwright/test'
 import type { Color } from '../src/core/game'
+import type { RepertoireTree } from '../src/core/repertoire/RepertoireTree'
 
 const projectRoot = resolve(__dirname, '..')
 
@@ -59,7 +61,7 @@ export const test = base.extend<AppFixtures>({
   }
 })
 
-export { expect } from '@playwright/test'
+export { expect }
 
 /** Clicks a piece and then its target square, like a user would. */
 export async function clickMove(
@@ -87,4 +89,24 @@ export async function clickMove(
 export async function playedMoves(page: Page): Promise<string[]> {
   const cells = await page.locator('.moves__san').allInnerTexts()
   return cells.map((s) => s.trim()).filter(Boolean)
+}
+
+/**
+ * Plays the user's side until the line ends, answering each bot reply from the tree
+ * (always its first book move). Returns the finished line in SAN.
+ */
+export async function playToEnd(page: Page, tree: RepertoireTree): Promise<string> {
+  const status = page.locator('.panel__status')
+  for (let turn = 0; turn < 40; turn++) {
+    await expect(status).toHaveText(/^(Your move|Line complete)/)
+    if ((await status.innerText()) === 'Line complete') break
+    const moves = await playedMoves(page)
+    const node = tree.nodeAt(moves)
+    if (!node) throw new Error(`Left the book: ${moves.join(' ')}`)
+    await clickMove(page, node.children[0].uci!, tree.color)
+    // Wait for the move to land in the list before reading the next turn.
+    await expect.poll(() => playedMoves(page)).toHaveLength(moves.length + 1)
+  }
+  await expect(status).toHaveText('Line complete')
+  return (await playedMoves(page)).join(' ')
 }

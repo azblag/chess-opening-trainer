@@ -27,18 +27,43 @@ export interface RepertoireMove {
   annotation: string | null
 }
 
+/** A line's spaced-repetition state, keyed by its leaf node. */
+export interface StoredLine {
+  id: number
+  leafNodeId: number
+  ease: number
+  intervalDays: number
+  /** ISO time, or null for a line never drilled. */
+  dueAt: string | null
+  reps: number
+  lapses: number
+}
+
 export interface RepertoireData extends RepertoireSummary {
   /** The node id of the start position; first moves have it as their parent. */
   rootId: number
   /** Parents always come before their children. */
   moves: RepertoireMove[]
+  lines: StoredLine[]
+}
+
+/** The result of one finished drill of a line. */
+export interface AttemptInput {
+  lineId: number
+  mistakes: number
+}
+
+export interface AttemptResult {
+  passed: boolean
+  line: StoredLine
 }
 
 /** IPC channel names, shared so main and preload can't drift apart. */
 export const IPC = {
   dbStatus: 'db:status',
   listRepertoires: 'repertoires:list',
-  getRepertoire: 'repertoires:get'
+  getRepertoire: 'repertoires:get',
+  recordAttempt: 'progress:record-attempt'
 } as const
 
 /** The API the preload script exposes to the renderer as `window.api`. */
@@ -47,4 +72,6 @@ export interface AppApi {
   listRepertoires(): Promise<RepertoireSummary[]>
   /** Null if there is no repertoire with this id. */
   getRepertoire(id: number): Promise<RepertoireData | null>
+  /** Saves a finished drill and reschedules its line. */
+  recordAttempt(attempt: AttemptInput): Promise<AttemptResult>
 }

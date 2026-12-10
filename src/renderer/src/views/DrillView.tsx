@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import {
-  chooseReply,
   drillMoves,
   playBotMove,
   playUserMove,
@@ -10,6 +9,9 @@ import {
   type DrillState
 } from '../../../core/drill/drill'
 import { gameStatus, isPromotionMove, legalDests, turnColor } from '../../../core/game'
+import type { RepertoireNode } from '../../../core/repertoire/RepertoireTree'
+import { chooseUrgentReply } from '../../../core/scheduler/chooseReply'
+import type { StoredLine } from '../../../shared/ipc'
 import { Board } from '../board/Board'
 import { PromotionPicker } from '../board/PromotionPicker'
 import type { PromotionPiece } from '../board/useChessGame'
@@ -33,7 +35,20 @@ export function DrillView({
   repertoire: LoadedRepertoire
   modeSwitch: React.ReactNode
 }): React.JSX.Element {
-  const { tree, summary: opening } = repertoire
+  const { tree, summary: opening, nodeIds } = repertoire
+
+  // Each leaf's line and schedule, updated as drills finish.
+  const [lines, setLines] = useState<Map<RepertoireNode, StoredLine>>(() => {
+    const byId = new Map(repertoire.lines.map((l) => [l.leafNodeId, l]))
+    const map = new Map<RepertoireNode, StoredLine>()
+    for (const [node, id] of nodeIds) {
+      const line = byId.get(id)
+      if (line && node.children.length === 0) map.set(node, line)
+    }
+    return map
+  })
+  const [saved, setSaved] = useState<SaveState>({ kind: 'idle' })
+  const recordedFor = useRef<DrillState | null>(null)
   const [drill, setDrill] = useState<DrillState>(() => startDrill(tree))
   const [pendingPromotion, setPendingPromotion] = useState<{ from: string; to: string } | null>(
     null
@@ -56,16 +71,31 @@ export function DrillView({
     [drill.hint]
   )
 
-  // The bot answers after a short pause.
+  // The bot answers after a short pause, steering toward the most urgent line.
   useEffect(() => {
     if (phase !== 'bot') return
-    const reply = chooseReply(node)
+    const reply = chooseUrgentReply(node, (leaf) => lines.get(leaf), new Date())
     const timer = setTimeout(
       () => setDrill((d) => (d.node === node ? playBotMove(tree, d, reply) : d)),
       BOT_REPLY_MS
     )
     return () => clearTimeout(timer)
-  }, [phase, node, tree])
+  }, [phase, node, tree, lines])
+
+  // When a line ends, save the result and reschedule the line.
+  useEffect(() => {
+    if (phase !== 'done' || recordedFor.current === drill) return
+    recordedFor.current = drill
+    const line = lines.get(drill.node)
+    if (!line) return
+    window.api
+      .recordAttempt({ lineId: line.id, mistakes: drill.mistakes })
+      .then((result) => {
+        setLines((prev) => new Map(prev).set(drill.node, result.line))
+        setSaved({ kind: 'saved', passed: result.passed, line: result.line })
+      })
+      .catch(() => setSaved({ kind: 'failed' }))
+  }, [phase, drill, lines])
 
   const submit = useCallback(
     (move: { from: string; to: string; promotion?: PromotionPiece }) => {
@@ -96,6 +126,7 @@ export function DrillView({
 
   const restart = (): void => {
     setPendingPromotion(null)
+    setSaved({ kind: 'idle' })
     setDrill(startDrill(tree))
   }
 
@@ -146,7 +177,7 @@ export function DrillView({
             {statusLine}
           </p>
 
-          <Feedback drill={drill} />
+          <Feedback drill={drill} saved={saved} />
 
           {evalPanel.readout}
 
@@ -164,17 +195,40 @@ export function DrillView({
   )
 }
 
-function Feedback({ drill }: { drill: DrillState }): React.JSX.Element {
+type SaveState =
+  { kind: 'idle' } | { kind: 'saved'; passed: boolean; line: StoredLine } | { kind: 'failed' }
+
+/** When a just-drilled line comes back, in words. */
+function nextReview(saved: SaveState): string {
+  switch (saved.kind) {
+    case 'saved': {
+      if (!saved.passed) return 'This line comes back on your next drill.'
+      const days = saved.line.intervalDays
+      return `Next review in ${days} ${days === 1 ? 'day' : 'days'}.`
+    }
+    case 'failed':
+      return 'Your result couldn’t be saved.'
+    default:
+      return ''
+  }
+}
+
+function Feedback({ drill, saved }: { drill: DrillState; saved: SaveState }): React.JSX.Element {
   const { feedback, phase, mistakes } = drill
   let content: React.ReactNode = null
   let tone = ''
 
   if (phase === 'done') {
     tone = mistakes === 0 ? 'correct' : ''
-    content =
+    const result =
       mistakes === 0
         ? 'Every move from memory. Well played.'
         : `Finished with ${mistakes} ${mistakes === 1 ? 'mistake' : 'mistakes'}.`
+    content = (
+      <>
+        {result} <span className="feedback__next">{nextReview(saved)}</span>
+      </>
+    )
   } else if (feedback?.kind === 'correct') {
     tone = 'correct'
     content = (
