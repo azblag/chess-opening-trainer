@@ -1,0 +1,206 @@
+# Chess Opening Trainer — Spec
+
+_Date: 2026-12-09 · Status: Draft (awaiting approval)_
+
+## Summary
+
+A sleek desktop app for learning chess openings. You drill a repertoire line move by move against a bot that plays the book replies, and get corrected and taught as you go. Once the book runs out, you keep playing the position against Stockfish so you learn the plans, not just the moves. It's a personal learning tool and a portfolio project, built to be downloaded and tried from GitHub Releases.
+
+## Goals
+
+- Memorize opening lines efficiently. Spaced repetition decides which lines you see.
+- Understand _why_ moves are good: written annotations, engine eval, and a post-game review.
+- Practice the middlegame that follows each opening against a bot whose strength you set.
+- Look and feel like a polished, professional chess tool.
+- Portfolio quality: a clear README with a demo, tests and CI, installers for all three OSes, and a clean PR history.
+
+## Non-goals (out of scope for v1)
+
+- Online play, accounts, or cloud sync
+- Human-like bots (Maia/lc0)
+- Live opening statistics from the Lichess Explorer API
+- Opening summary cards (plans, pawn structures, traps)
+- A light theme or board/piece themes
+- A web/browser build
+- Code signing of installers
+
+## Anti-goals
+
+- Drills that feel slow or laggy. Engine checks must not make the board feel sticky.
+- A "Stockfish says so" app that shows numbers without explaining ideas
+- A cluttered UI. The board stays the center of attention.
+
+## Users & usage
+
+- One user (you), playing locally on a desktop, offline.
+- Short sessions: drill a few due lines, spar a little, then review.
+
+## Requirements
+
+### Must have (v1)
+
+- **Opening library:** about 10-15 curated openings with annotated lines for both colors, shipped with the app.
+- **PGN import:** import a repertoire file (variations included), merge it into a repertoire tree, and show an import summary.
+- **Drill mode:** you play your side. The bot plays book replies and prefers your weakest or most overdue branches. Your moves are checked against the book.
+- **Off-book judging:** a non-book move within 0.3 pawns (configurable) of the book move counts as "playable, not your line" and you retry. A worse move shows the eval drop and the refutation, then you retry.
+- **Spar mode:** when the book ends, play continues against Stockfish for N moves past the book (default 12, configurable), then goes to the review.
+- **Bot strength:** an Elo slider from about 800 to 2500.
+- **Engine aids:** an eval bar and a best-move arrow, shown on demand.
+- **Post-game review:** your moves classified as inaccuracy, mistake, or blunder by eval drop. Click one to see the better move.
+- **Progress:** per-line accuracy, review schedule, and lines due today, stored in SQLite.
+- **UI:** dark theme, a large board in the center, a slim side panel (moves, annotations, controls), an eval bar beside the board, and subtle animations.
+
+### Nice to have (later)
+
+- Opening summary cards
+- An adaptive bot strength
+- Light and board themes
+- Maia human-like bot
+- Lichess Explorer stats for popularity-weighted replies
+- Exporting the repertoire as PGN
+- A stats dashboard (accuracy trends)
+
+## Main flow
+
+1. Launch the app. The home screen shows the repertoires (White and Black), the lines due today, and buttons for Start drill and Import PGN.
+2. Pick a repertoire or opening and press **Drill**. The board is oriented to your color.
+3. On your turn, play a move:
+   - It's in the book: show a ✓ and the annotation if there is one. The bot replies with the branch you're weakest on or that's most overdue.
+   - It's off the book: the engine judges it. A playable move shows "Good move, but your line is X", and you retry. A bad move shows the eval drop and the refutation, the mistake is recorded, and you retry.
+4. The book line ends, so the line's drill result goes into the scheduler. A prompt asks whether you want to "Continue sparring?" (the default is yes).
+5. In spar mode, Stockfish plays at the slider's Elo for N moves. The eval bar and hints are available on demand.
+6. After N moves (or when you press End), the post-game review lists the classified mistakes. Click one to see the position and the better move.
+7. Back on the home screen, the due counts and accuracy are updated.
+
+## Data
+
+- **Inputs:** the curated opening data (bundled JSON or PGN in the repo) and user-imported PGN files.
+- **Storage:** a SQLite file (better-sqlite3) in the OS app-data folder.
+  - `repertoires` (id, name, color, source)
+  - `nodes` (a move tree: id, repertoire_id, parent_id, fen, san, annotation). Unique on (repertoire_id, parent_id, san) so merges don't duplicate.
+  - `lines` (a path from the root to a leaf, keyed by the leaf node) with SRS fields (ease, interval, due_at, reps, lapses)
+  - `attempts` (line_id, timestamp, mistakes, result)
+  - `games` (spar games: PGN, bot Elo, review data)
+  - `settings` (key/value: off-book threshold, spar length N, default Elo)
+- **Sensitive data:** none.
+
+## Edge cases & error handling
+
+| Situation                                                                  | Agreed handling                                                                                                                                           |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A PGN has an illegal move partway through a game                           | Keep the game up to the bad move, report it as "truncated at move X"                                                                                      |
+| A PGN repeats lines you already have                                       | Merge them into the existing tree with no duplicate nodes. The summary shows the count merged.                                                            |
+| A malformed or empty PGN file                                              | Show the import summary with 0 imported and the reason. No partial repertoire is created. _(assumed by Claude)_                                           |
+| Stockfish fails to load or crashes                                         | Restart it once automatically. If that fails, show a banner. Drills fall back to strict book-only checking; sparring, evals, and the review are disabled. |
+| An off-book move needs engine analysis                                     | A short time-limited analysis (about 300-500 ms). If the engine is unavailable, it counts as a plain wrong move. _(timing assumed by Claude)_             |
+| A user plays an off-book move that's equal to the book move                | "Playable, not your line" is shown, it isn't counted as a mistake, and you retry. _(not counting it is assumed by Claude)_                                |
+| Spar game ends in mate or a draw before N moves                            | End early and go straight to the review _(assumed by Claude)_                                                                                             |
+| A repertoire with a branch for _your_ side (two of your moves at one node) | Both moves are accepted as book moves _(assumed by Claude)_                                                                                               |
+| The app is closed mid-drill                                                | The attempt is discarded and the scheduler isn't updated _(assumed by Claude)_                                                                            |
+
+## Technical approach
+
+- **Electron + TypeScript**, scaffolded with electron-vite _(assumed by Claude: fast dev server and HMR with a standard main/preload/renderer layout)_. This is outside your usual C#/Java stack, chosen because it has the best chess libraries.
+- **chess.js** for move rules, SAN/FEN, and PGN basics. A custom PGN parser or tree builder is likely needed for nested variations (RAVs).
+- **chessground** (Lichess's board) for the board, drag and drop, arrows, and animations.
+- **Stockfish (wasm)** in a Web Worker, wrapped in a small UCI client (`EngineService`) that handles:
+  - queuing analyze/bestmove requests
+  - timeouts
+  - restart on crash
+- **Bot strength mapping:** the slider maps to `UCI_LimitStrength` + `UCI_Elo` at 1320 and above. Below that it uses `Skill Level` plus a shallow depth, because Stockfish's UCI_Elo floor is about 1320.
+- **better-sqlite3** in the main process, exposed to the renderer through typed IPC in the preload script. `electron-builder install-app-deps` rebuilds the native module.
+- **Core logic in pure TS modules, independent of the UI** (so it can be tested):
+  - `RepertoireTree` (build, merge, enumerate lines)
+  - `PgnImporter`
+  - `Scheduler` (SM-2)
+  - `MoveJudge` (book check + engine threshold)
+  - `ReviewClassifier`
+- **License:** chessground and Stockfish are GPL-3.0, so the repo is **GPL-3.0** _(assumed by Claude: this is required when distributing them)_.
+
+## Security, performance, deployment
+
+- **Security:** local only. The renderer runs with `contextIsolation` on and `nodeIntegration` off, and only the preload script reaches the DB.
+- **Performance:** a book check must be instant. Engine judging should take under about 500 ms. The post-game review runs in the background with a progress indicator.
+- **Deployment:** electron-builder in a GitHub Actions matrix (Windows, macOS, Linux) builds installers when a `v*` tag is pushed and attaches them to GitHub Releases. The builds are unsigned, and the README explains the OS warnings.
+
+## Testing
+
+- **Vitest unit tests** cover:
+  - PGN parse and merge (truncation, duplicates, variations)
+  - `RepertoireTree` line enumeration
+  - `Scheduler` intervals
+  - `MoveJudge` with a mocked engine (book, playable, bad, engine down)
+  - `ReviewClassifier` thresholds
+  - Elo → UCI option mapping
+- **Playwright (Electron) smoke tests:** launch the app, start a drill, play the first book move, and check for the ✓.
+- **Manual checks:** feel and animation, plus installers on each OS before v1.0.
+
+## Portfolio polish
+
+- **README & demo:** a one-line pitch, a GIF of a drill turning into a spar and then a review, screenshots, download links to Releases, setup from a clean machine (Node LTS, npm), a CI badge, and a license note.
+- **Tests & CI:** GitHub Actions on every push and PR runs typecheck, lint (ESLint + Prettier), Vitest, and the Playwright smoke test (Linux, xvfb).
+- **Deployment:** GitHub Releases installers for Windows, macOS, and Linux, built when a tag is pushed.
+- **Git workflow:** a feature branch per task, PRs with CI checks, squash-merge, and Conventional Commits. `.gitignore` goes in from the first commit.
+
+## Decisions log
+
+- **Practice loop:** drill, then spar _(decided by user)_
+- **Opening source:** curated set + PGN import _(decided by user)_
+- **Bot:** Stockfish with strength levels _(decided by user)_
+- **Stack:** Electron + TypeScript _(decided by user)_
+- **Off-book moves:** judged by the engine _(decided by user)_. The threshold of 0.3 pawns is _assumed by Claude_ and is configurable.
+- **Bot reply choice:** weakest or most overdue first, using spaced repetition _(decided by user)_. SM-2 as the algorithm is _assumed by Claude_.
+- **Explanations:** annotations + eval/best move + post-game review _(decided by user)_
+- **Storage:** SQLite _(decided by user)_
+- **PGN errors:** keep the valid part, merge, report _(decided by user)_
+- **Engine failure:** degrade to book-only + auto-restart _(decided by user)_
+- **Spar length:** N moves past the book, then review _(decided by user)_. N = 12 by default is _assumed by Claude_.
+- **Strength control:** Elo slider _(decided by user)_
+- **Look:** dark and board-centric _(decided by user)_
+- **Distribution:** GitHub Releases for Windows, Mac, and Linux _(decided by user)_
+- **Testing:** Vitest + Playwright smoke _(decided by user)_
+- **Git:** feature branches + PRs + Conventional Commits _(decided by user)_
+- **Review thresholds:** an eval drop of 50 / 100 / 200+ centipawns marks an inaccuracy / mistake / blunder _(assumed by Claude: common convention)_
+
+## Open questions
+
+- Which 10-15 openings go in the curated set, and how deep should the lines go (about 8-12 moves)?
+- Does one "line" in the scheduler equal one root-to-leaf path, or are lines grouped by opening chapter?
+- Should "playable, not your line" moves be offered for adding to the repertoire?
+
+## Risks
+
+- **Stockfish wasm in Electron:** multithreaded builds need SharedArrayBuffer (COOP/COEP headers). Run a spike first. Fallback: the single-threaded "lite" build, or a native Stockfish binary started from the main process.
+- **better-sqlite3 native rebuilds** across 3 OSes in CI. Spike it during packaging setup (task 4).
+- **PGN variation parsing:** chess.js only partly handles nested variations. Plan a custom tree parser with thorough tests.
+- **Low-Elo bot plays unnaturally:** throttled Stockfish mixes strong moves and random blunders. Accept this for v1; Maia is listed under nice-to-have.
+- **Writing and checking the annotations** for 10-15 openings takes time. Start with 3 openings and grow the set.
+
+---
+
+## Task plan
+
+The order builds a thin working slice first (board → engine → one drill), then adds features. Each task is its own branch and PR.
+
+- [ ] 1. **Repo setup:** electron-vite + TypeScript scaffold, `.gitignore`, GPL-3.0 LICENSE, README stub, ESLint/Prettier, Conventional Commits note — _done when: `npm run dev` opens an empty window and the repo is pushed to GitHub_
+- [ ] 2. **CI:** Vitest + GitHub Actions (typecheck, lint, test) on push/PR — _done when: CI is green on a trivial test and the badge shows in the README_
+- [ ] 3. **Spike: Stockfish wasm in a Web Worker** inside Electron. Get a bestmove for the start position and confirm whether the threaded build works — _done when: the engine replies in the dev app; findings noted in the README or an ADR_
+- [ ] 4. **Spike: packaging.** electron-builder + better-sqlite3 build and launch on Windows, with the CI matrix building all 3 OSes as artifacts — _done when: an installer downloaded from CI opens the app and creates the DB_
+- [ ] 5. **Board UI:** chessground in a dark, board-centric layout with a side panel, legal moves from chess.js, and a move list — _done when: you can play both sides of a legal game by hand_
+- [ ] 6. **`EngineService`:** a UCI client with a request queue, timeouts, auto-restart, an "engine down" state, and Elo → UCI option mapping (unit-tested with a fake engine) — _done when: tests pass and the eval bar shows a live eval in the app_
+- [ ] 7. **`RepertoireTree` + the first curated opening** (one line set as JSON/PGN). Build the tree and enumerate lines, with tests — _done when: tests enumerate the expected lines_
+- [ ] 8. **Thin slice: strict drill.** Play your side of one curated line; the bot plays book replies; wrong moves are rejected and you retry — _done when: you can finish a full line in the app_
+- [ ] 9. **Playwright Electron smoke test** for the drill, added to CI (xvfb) — _done when: CI runs it green_
+- [ ] 10. **SQLite layer:** schema + migrations, typed IPC through preload, and the curated set seeded on first run — _done when: repertoires load from the DB after a restart_
+- [ ] 11. **`Scheduler` (SM-2):** record attempts, compute due dates, pick the weakest or most overdue branch for bot replies, with tests — _done when: tests pass and missed branches come back sooner in the app_
+- [ ] 12. **`MoveJudge`:** engine-judged off-book moves (threshold setting, "playable" vs refutation, engine-down fallback), with tests — _done when: all four cases behave as specified_
+- [ ] 13. **Annotations display** in the side panel during drills — _done when: annotated moves show their notes_
+- [ ] 14. **Spar mode:** continue past the book against Stockfish at the slider's Elo for N moves, with a best-move arrow on demand — _done when: a drill flows into a spar and stops after N moves_
+- [ ] 15. **Post-game review:** background analysis, `ReviewClassifier` (tested), and a clickable mistake list showing the better move — _done when: the review lists the classified moves after a spar_
+- [ ] 16. **`PgnImporter`:** nested variations, truncate at an illegal move, merge duplicates, and a summary screen, with thorough tests — _done when: a messy real-world PGN imports with the right summary_
+- [ ] 17. **Home screen:** repertoires, due-today counts, per-opening accuracy, and a settings panel (threshold, N, default Elo) — _done when: the main flow from the spec works end to end_
+- [ ] 18. **Fill out the curated set** to 10-15 openings with annotations (resolve the open question first) — _done when: every line passes a validity test (all moves legal)_
+- [ ] 19. **UI polish pass:** animations, spacing, the engine-down banner, empty states, keyboard shortcuts (←/→ through moves) — _done when: a manual checklist passes_
+- [ ] 20. **Release pipeline:** a tag-triggered Actions workflow publishes installers for all 3 OSes to GitHub Releases — _done when: the `v0.9.0` release has 3 working installers_
+- [ ] 21. **README polish:** pitch, demo GIF, screenshots, download links, build-from-source steps, unsigned-app notes, CI badge, license — _done when: a stranger could install or build it from the README_
+- [ ] 22. **Final pass:** close stale branches, update the changelog, tag **v1.0.0** — _done when: the v1.0.0 release is published_
