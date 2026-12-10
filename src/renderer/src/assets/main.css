@@ -48,3 +48,10 @@ body {
 .app__subtitle {
   color: var(--fg-muted);
 }
+
+.app__status {
+  margin-top: 1.5rem;
+  color: var(--fg-muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}

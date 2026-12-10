@@ -1,8 +1,11 @@
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
+import type { AppApi } from '../shared/ipc'
 
-// Custom APIs for renderer
-const api = {}
+// The only bridge between the renderer and the main process (database, files).
+const api: AppApi = {
+  getDbStatus: () => ipcRenderer.invoke('db:status')
+}
 
 // Use `contextBridge` APIs to expose Electron APIs to
 // renderer only if context isolation is enabled, otherwise

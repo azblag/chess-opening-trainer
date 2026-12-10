@@ -1,12 +1,17 @@
-import { app, shell, BrowserWindow, session } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, session } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { APP_ORIGIN, ISOLATION_HEADERS, handleAppProtocol, registerAppScheme } from './appProtocol'
+import { openDatabase, type DbStatus } from './db'
+import { isSmokeTest, runSmokeTest } from './smokeTest'
 
 registerAppScheme()
 
-function createWindow(): void {
+// Keep development data (database, reports) apart from an installed copy of the app.
+if (!app.isPackaged) app.setPath('userData', `${app.getPath('userData')}-dev`)
+
+function createWindow(dbStatus: DbStatus): void {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
     width: 1280,
@@ -29,14 +34,7 @@ function createWindow(): void {
     mainWindow.show()
   })
 
-  // Task 3 spike: with ENGINE_SPIKE=1, print renderer console output to the terminal and
-  // quit when the spike finishes, so results can be read without opening DevTools.
-  if (process.env['ENGINE_SPIKE']) {
-    mainWindow.webContents.on('console-message', (event) => {
-      console.log(`[renderer:${event.level}] ${event.message}`)
-      if (event.message === '[spike] done') app.quit()
-    })
-  }
+  if (isSmokeTest) runSmokeTest(mainWindow, dbStatus)
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
@@ -44,7 +42,7 @@ function createWindow(): void {
   })
 
   // Dev: the Vite dev server (with HMR). Production: the built files over app://.
-  const hash = process.env['ENGINE_SPIKE'] ? '#engine-spike' : ''
+  const hash = isSmokeTest ? '#engine-spike' : ''
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'] + hash)
   } else {
@@ -82,12 +80,16 @@ app.whenReady().then(() => {
     })
   }
 
-  createWindow()
+  const dbStatus = openDatabase()
+  if (!dbStatus.ok) console.error(`[db] failed to open ${dbStatus.path}: ${dbStatus.error}`)
+  ipcMain.handle('db:status', () => dbStatus)
+
+  createWindow(dbStatus)
 
   app.on('activate', function () {
     // On macOS it's common to re-create a window in the app when the
     // dock icon is clicked and there are no other windows open.
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (BrowserWindow.getAllWindows().length === 0) createWindow(dbStatus)
   })
 })
 

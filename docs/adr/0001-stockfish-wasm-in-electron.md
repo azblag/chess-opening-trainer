@@ -47,17 +47,17 @@ Notes from getting there:
 ## Consequences
 
 - With COEP `require-corp`, any resource from another origin needs a `Cross-Origin-Resource-Policy` header or it will be blocked. That's fine for v1, which is offline. Remember it if the Lichess Explorer API (a "later" item) is added.
-- Not yet verified in a **packaged** app, where the renderer files sit inside `app.asar`. Task 4 (packaging spike) must check that `app://` serves the `.wasm` from the asar and that the engine replies in an installed build.
+- ~~Not yet verified in a packaged app.~~ Verified in task 4 ([ADR 0002](0002-packaging-and-sqlite.md)): `app://` serves the `.wasm` from inside `app.asar`, and both builds reply in the packaged app.
 - The lower Elo range (below 1320) relies on `Skill Level`. How natural that plays is still untested (spec risk: "Low-Elo bot plays unnaturally").
 
 ## Re-running the spike
 
-The harness is in `src/renderer/src/spike/`. Starting the app with `ENGINE_SPIKE=1` shows the panel, prints the results to the terminal and quits:
+The harness is in `src/renderer/src/spike/`. Starting the app with `SMOKE_TEST=1` shows the panel, prints the results to the terminal, writes `smoke-report.json` to the app's data folder and quits (renamed from `ENGINE_SPIKE` in task 4, when the database check was added):
 
 ```powershell
-$env:ENGINE_SPIKE='1'; npm run dev     # or: npm run build; npm start
+$env:SMOKE_TEST='1'; npm run dev     # or: npm run build; npm start
 ```
 
 ```bash
-ENGINE_SPIKE=1 npm run dev
+SMOKE_TEST=1 npm run dev
 ```
