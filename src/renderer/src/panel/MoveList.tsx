@@ -1,14 +1,19 @@
 import { useEffect, useRef } from 'react'
-import { toMoveRows } from '../../../core/game'
+import { toMoveRows, type MoveCell } from '../../../core/game'
+import { moveLabel } from '../../../core/repertoire/RepertoireTree'
 
 interface Props {
   sans: string[]
+  /** A note per move (by ply), shown under its row like an opening book's commentary. */
+  notes?: readonly (string | null | undefined)[]
 }
 
-/** The game score, set like a printed opening book: move number, White, Black. */
-export function MoveList({ sans }: Props): React.JSX.Element {
+/** The game score, set like a printed opening book: move number, White, Black, notes. */
+export function MoveList({ sans, notes = [] }: Props): React.JSX.Element {
   const endRef = useRef<HTMLDivElement>(null)
   const latest = sans.length - 1
+  // The newest note stands out; older ones step back.
+  const latestNote = notes.findLastIndex((n, ply) => ply <= latest && !!n)
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'nearest' })
@@ -16,6 +21,19 @@ export function MoveList({ sans }: Props): React.JSX.Element {
 
   if (sans.length === 0) {
     return <p className="moves moves--empty">Make a move on the board to start the game.</p>
+  }
+
+  const note = (cell: MoveCell | undefined): React.JSX.Element | null => {
+    const text = cell && notes[cell.ply]
+    if (!cell || !text) return null
+    return (
+      <p
+        key={`note-${cell.ply}`}
+        className={cell.ply === latestNote ? 'moves__note moves__note--latest' : 'moves__note'}
+      >
+        <span className="moves__note-move">{moveLabel(cell.ply + 1, cell.san)}</span> {text}
+      </p>
+    )
   }
 
   return (
@@ -33,6 +51,8 @@ export function MoveList({ sans }: Props): React.JSX.Element {
                 {cell?.san ?? ''}
               </span>
             ))}
+            {note(row.white)}
+            {note(row.black)}
           </li>
         ))}
       </ol>
