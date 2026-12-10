@@ -544,3 +544,66 @@ button {
 .app-message button:hover {
   border-color: var(--muted);
 }
+
+/* ---- Spar: the offer at the end of a line, and the count while sparring ---- */
+
+.spar-prompt {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 4px;
+  padding: 12px 14px 14px;
+  border-left: 2px solid var(--brass);
+  background: color-mix(in srgb, var(--brass) 6%, transparent);
+}
+
+.spar-prompt__title {
+  margin: 0;
+  font-family: var(--font-book);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--paper);
+}
+
+.spar-prompt__lede,
+.spar-prompt__off {
+  margin: 0;
+  color: var(--muted);
+}
+
+.spar-prompt__elo {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+}
+
+.spar-prompt__value {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--paper);
+}
+
+.spar-prompt__elo input {
+  width: 100%;
+  accent-color: var(--brass);
+}
+
+.spar-prompt__start {
+  justify-self: start;
+  padding: 7px 16px;
+  background: var(--brass);
+  color: var(--ground);
+  border: 0;
+  border-radius: 4px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.spar-prompt__start:hover {
+  background: color-mix(in srgb, var(--brass) 88%, var(--paper));
+}
+
+.spar__left {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}

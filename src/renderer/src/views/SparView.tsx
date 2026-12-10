@@ -1,0 +1,266 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Chess } from 'chess.js'
+import { AbortedError } from '../../../core/engine/EngineService'
+import { gameStatus, isPromotionMove, legalDests, turnColor, type Color } from '../../../core/game'
+import {
+  endSpar,
+  playSparBotMove,
+  playSparUserMove,
+  sparFen,
+  startSpar,
+  type SparEnd,
+  type SparState
+} from '../../../core/spar/spar'
+import { Board } from '../board/Board'
+import { PromotionPicker } from '../board/PromotionPicker'
+import type { PromotionPiece } from '../board/useChessGame'
+import { getEngine } from '../engine/engine'
+import { useEvalPanel } from '../engine/useEvalPanel'
+import { MoveList } from '../panel/MoveList'
+import { TrainerLayout } from './TrainerLayout'
+
+/** How long the bot thinks, and the least time before its move shows. */
+const BOT_MOVETIME_MS = 400
+const BOT_MIN_DELAY_MS = 550
+/** How long a "Show best move" search runs, at full strength. */
+const BEST_MOVE_MS = 600
+
+const NO_MOVES = new Map<string, string[]>()
+
+const sideName = (c: Color): string => (c === 'white' ? 'White' : 'Black')
+
+interface Props {
+  /** The finished book line, from the start position. */
+  bookSans: readonly string[]
+  /** The book's note per move, kept in the move list. */
+  bookNotes: readonly (string | null | undefined)[]
+  userColor: Color
+  userMoves: number
+  botElo: number
+  title: string
+  modeSwitch: React.ReactNode
+  /** Back to drilling the opening. */
+  onExit(): void
+}
+
+/** Play on from the end of a book line against the engine at the chosen strength. */
+export function SparView(props: Props): React.JSX.Element {
+  const { bookSans, bookNotes, userColor, userMoves, botElo, title, modeSwitch, onExit } = props
+  const [spar, setSpar] = useState<SparState>(() => startSpar(bookSans, userColor, userMoves))
+  const [pendingPromotion, setPendingPromotion] = useState<{ from: string; to: string } | null>(
+    null
+  )
+  const [syncKey, setSyncKey] = useState(0)
+  // The full-strength best move, for the position it was found in.
+  const [best, setBest] = useState<{ fen: string; uci: string } | 'searching' | null>(null)
+
+  const fen = sparFen(spar)
+  const { phase } = spar
+  const chess = useMemo(() => new Chess(fen), [fen])
+  const status = useMemo(() => gameStatus(chess), [chess])
+  const dests = useMemo(
+    () => (phase === 'user' && !pendingPromotion ? legalDests(chess) : NO_MOVES),
+    [chess, phase, pendingPromotion]
+  )
+  const lastUci = spar.moves.at(-1)?.uci
+  const lastMove = useMemo(() => {
+    if (lastUci) return [lastUci.slice(0, 2), lastUci.slice(2, 4)] as [string, string]
+    const book = new Chess()
+    for (const san of bookSans) book.move(san)
+    const last = book.history({ verbose: true }).at(-1)
+    return last ? ([last.from, last.to] as [string, string]) : undefined
+  }, [lastUci, bookSans])
+  const sans = useMemo(() => [...bookSans, ...spar.moves.map((m) => m.san)], [bookSans, spar.moves])
+  const arrows = useMemo(
+    () =>
+      best && best !== 'searching' && best.fen === fen
+        ? [{ from: best.uci.slice(0, 2), to: best.uci.slice(2, 4) }]
+        : [],
+    [best, fen]
+  )
+
+  // The bot plays at the chosen strength, never faster than a short pause.
+  useEffect(() => {
+    if (phase !== 'bot') return
+    const controller = new AbortController()
+    const minDelay = new Promise((r) => setTimeout(r, BOT_MIN_DELAY_MS))
+    const playing = spar
+    getEngine()
+      .analyze(fen, { movetime: BOT_MOVETIME_MS, elo: botElo, signal: controller.signal })
+      .then(async (result) => {
+        await minDelay
+        if (controller.signal.aborted) return
+        setSpar((s) => {
+          if (s !== playing) return s
+          if (!result.bestmove) return endSpar(s, 'engine')
+          try {
+            return playSparBotMove(s, result.bestmove)
+          } catch {
+            return endSpar(s, 'engine')
+          }
+        })
+      })
+      .catch((err) => {
+        if (err instanceof AbortedError || controller.signal.aborted) return
+        setSpar((s) => (s === playing ? endSpar(s, 'engine') : s))
+      })
+    return () => controller.abort()
+  }, [phase, fen, botElo, spar])
+
+  // A best-move search belongs to its position; moving on cancels it.
+  useEffect(() => {
+    if (best !== 'searching') return
+    const controller = new AbortController()
+    const searchedFen = fen
+    getEngine()
+      .analyze(searchedFen, { movetime: BEST_MOVE_MS, signal: controller.signal })
+      .then((result) =>
+        setBest(result.bestmove ? { fen: searchedFen, uci: result.bestmove } : null)
+      )
+      .catch(() => {
+        if (!controller.signal.aborted) setBest(null)
+      })
+    return () => controller.abort()
+  }, [best, fen])
+
+  const submit = useCallback(
+    (move: { from: string; to: string; promotion?: PromotionPiece }) => {
+      const next = playSparUserMove(spar, move)
+      setSpar(next)
+      setBest(null)
+      if (next === spar) setSyncKey((n) => n + 1)
+    },
+    [spar]
+  )
+
+  const onMove = useCallback(
+    (from: string, to: string) => {
+      if (isPromotionMove(chess, from, to)) setPendingPromotion({ from, to })
+      else submit({ from, to })
+    },
+    [chess, submit]
+  )
+
+  const choosePromotion = (piece: PromotionPiece): void => {
+    if (pendingPromotion) submit({ ...pendingPromotion, promotion: piece })
+    setPendingPromotion(null)
+  }
+
+  const cancelPromotion = useCallback(() => {
+    setPendingPromotion(null)
+    setSyncKey((n) => n + 1)
+  }, [])
+
+  const again = (): void => {
+    setPendingPromotion(null)
+    setBest(null)
+    setSpar(startSpar(bookSans, userColor, userMoves))
+  }
+
+  // The live eval waits while the engine plays or looks for the best move.
+  const evalPanel = useEvalPanel(
+    fen,
+    status,
+    userColor,
+    false,
+    phase === 'bot' || best === 'searching'
+  )
+  const opponent: Color = userColor === 'white' ? 'black' : 'white'
+
+  const statusLine =
+    phase === 'over'
+      ? 'Spar over'
+      : phase === 'user'
+        ? `Your move as ${sideName(userColor)}`
+        : `${sideName(opponent)} is thinking`
+
+  return (
+    <TrainerLayout
+      evalBar={evalPanel.bar}
+      board={
+        <>
+          <Board
+            fen={fen}
+            orientation={userColor}
+            turnColor={turnColor(chess)}
+            dests={dests}
+            lastMove={lastMove}
+            check={chess.inCheck()}
+            syncKey={syncKey}
+            arrows={arrows}
+            onMove={onMove}
+          />
+          {pendingPromotion && (
+            <PromotionPicker
+              color={userColor}
+              onChoose={choosePromotion}
+              onCancel={cancelPromotion}
+            />
+          )}
+        </>
+      }
+      panel={
+        <>
+          {modeSwitch}
+          <header className="panel__header">
+            <h1 className="panel__title">{title}</h1>
+            <p className="panel__lede">Sparring past the book against a {botElo} bot.</p>
+          </header>
+
+          <p className={phase === 'over' ? 'panel__status panel__status--final' : 'panel__status'}>
+            {statusLine}
+          </p>
+
+          <p className="feedback" aria-live="polite">
+            {spar.end ? (
+              endText(spar.end, userColor)
+            ) : (
+              <span className="spar__left">
+                {spar.movesLeft} {spar.movesLeft === 1 ? 'move' : 'moves'} left
+              </span>
+            )}
+          </p>
+
+          {evalPanel.readout}
+
+          <MoveList sans={sans} notes={bookNotes} />
+
+          <div className="panel__controls">
+            {phase === 'over' ? (
+              <>
+                <button onClick={again}>Spar again</button>
+                <button onClick={onExit}>Back to drill</button>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={() => setBest('searching')}
+                  disabled={phase !== 'user' || best === 'searching'}
+                >
+                  {best === 'searching' ? 'Thinking…' : 'Show best move'}
+                </button>
+                <button onClick={() => setSpar((s) => endSpar(s, 'ended'))}>End spar</button>
+              </>
+            )}
+          </div>
+        </>
+      }
+    />
+  )
+}
+
+/** How the spar ended, in words. */
+function endText(end: SparEnd, userColor: Color): string {
+  switch (end.kind) {
+    case 'limit':
+      return 'That’s all your moves for this spar.'
+    case 'checkmate':
+      return end.winner === userColor ? 'Checkmate. You won.' : 'Checkmate. The bot won.'
+    case 'draw':
+      return `Drawn by ${end.reason}.`
+    case 'ended':
+      return 'You ended the spar.'
+    case 'engine':
+      return 'The engine stopped, so the spar ended. Restart it from the engine line below.'
+  }
+}
