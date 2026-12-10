@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { AbortedError } from '../../../core/engine/EngineService'
 import { gameStatus, isPromotionMove, legalDests, turnColor, type Color } from '../../../core/game'
 import {
   endSpar,
+  playOn,
   playSparBotMove,
   playSparUserMove,
   sparFen,
@@ -51,6 +52,8 @@ export function SparView(props: Props): React.JSX.Element {
     null
   )
   const [syncKey, setSyncKey] = useState(0)
+  // The finished spar whose "play to the end?" popup was closed without choosing.
+  const [dismissed, setDismissed] = useState<SparState | null>(null)
   // The full-strength best move, for the position it was found in.
   const [best, setBest] = useState<{ fen: string; uci: string } | 'searching' | null>(null)
 
@@ -151,6 +154,9 @@ export function SparView(props: Props): React.JSX.Element {
     setSyncKey((n) => n + 1)
   }, [])
 
+  const showPlayOn = spar.end?.kind === 'limit' && dismissed !== spar
+  const closePlayOn = useCallback(() => setDismissed(spar), [spar])
+
   const again = (): void => {
     setPendingPromotion(null)
     setBest(null)
@@ -190,6 +196,14 @@ export function SparView(props: Props): React.JSX.Element {
             arrows={arrows}
             onMove={onMove}
           />
+          {showPlayOn && (
+            <PlayOnPopup
+              moves={userMoves}
+              onPlayOn={() => setSpar(playOn)}
+              onExit={onExit}
+              onClose={closePlayOn}
+            />
+          )}
           {pendingPromotion && (
             <PromotionPicker
               color={userColor}
@@ -216,7 +230,9 @@ export function SparView(props: Props): React.JSX.Element {
               endText(spar.end, userColor)
             ) : (
               <span className="spar__left">
-                {spar.movesLeft} {spar.movesLeft === 1 ? 'move' : 'moves'} left
+                {Number.isFinite(spar.movesLeft)
+                  ? `${spar.movesLeft} ${spar.movesLeft === 1 ? 'move' : 'moves'} left`
+                  : 'Playing to the end'}
               </span>
             )}
           </p>
@@ -228,6 +244,9 @@ export function SparView(props: Props): React.JSX.Element {
           <div className="panel__controls">
             {phase === 'over' ? (
               <>
+                {spar.end?.kind === 'limit' && (
+                  <button onClick={() => setSpar(playOn)}>Play to the end</button>
+                )}
                 <button onClick={again}>Spar again</button>
                 <button onClick={onExit}>Back to drill</button>
               </>
@@ -263,4 +282,52 @@ function endText(end: SparEnd, userColor: Color): string {
     case 'engine':
       return 'The engine stopped, so the spar ended. Restart it from the engine line below.'
   }
+}
+
+/** Over the board when the spar's moves run out: play on, or go back to the drill. */
+function PlayOnPopup({
+  moves,
+  onPlayOn,
+  onExit,
+  onClose
+}: {
+  moves: number
+  onPlayOn(): void
+  onExit(): void
+  onClose(): void
+}): React.JSX.Element {
+  const playRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    playRef.current?.focus()
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return (
+    <div className="board-dialog" onClick={onClose}>
+      <div
+        className="board-dialog__card"
+        role="dialog"
+        aria-labelledby="play-on-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 id="play-on-title" className="board-dialog__title">
+          That was your {moves} {moves === 1 ? 'move' : 'moves'}
+        </h2>
+        <p className="board-dialog__text">
+          Play on until checkmate or a draw, or go back to drilling your lines.
+        </p>
+        <div className="board-dialog__actions">
+          <button ref={playRef} className="board-dialog__primary" onClick={onPlayOn}>
+            Play to the end
+          </button>
+          <button onClick={onExit}>Back to drill</button>
+        </div>
+      </div>
+    </div>
+  )
 }

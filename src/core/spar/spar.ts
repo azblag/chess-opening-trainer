@@ -31,7 +31,7 @@ export interface SparState {
   bookSans: readonly string[]
   userColor: Color
   moves: readonly SparMove[]
-  /** User moves still to play. */
+  /** User moves still to play; Infinity once the user plays the game to the end. */
   movesLeft: number
   phase: SparPhase
   end: SparEnd | null
@@ -134,6 +134,15 @@ export function playSparBotMove(state: SparState, uci: string): SparState {
 export function endSpar(state: SparState, kind: 'ended' | 'engine'): SparState {
   if (state.phase === 'over') return state
   return { ...state, phase: 'over', end: { kind } }
+}
+
+/**
+ * After the move limit: lifts it, so the game goes on until mate, a draw, or End.
+ * Any other state is returned as it is.
+ */
+export function playOn(state: SparState): SparState {
+  if (state.end?.kind !== 'limit') return state
+  return next({ ...state, movesLeft: Infinity }, sparGame(state))
 }
 
 /** The position now. */

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { endSpar, playSparBotMove, playSparUserMove, sparFen, sparGame, startSpar } from './spar'
+import {
+  endSpar,
+  playOn,
+  playSparBotMove,
+  playSparUserMove,
+  sparFen,
+  sparGame,
+  startSpar
+} from './spar'
 
 const ITALIAN = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3']
 
@@ -68,5 +76,26 @@ describe('playing a spar', () => {
     expect(ended).toMatchObject({ phase: 'over', end: { kind: 'ended' } })
     expect(endSpar(ended, 'engine')).toBe(ended)
     expect(endSpar(s, 'engine').end).toEqual({ kind: 'engine' })
+  })
+})
+
+describe('playOn', () => {
+  it('lifts the limit once it is reached, so the game goes on', () => {
+    let s = startSpar(ITALIAN, 'black', 1)
+    s = playSparUserMove(s, { from: 'g8', to: 'f6' })
+    expect(s.end).toEqual({ kind: 'limit' })
+
+    s = playOn(s)
+    expect(s).toMatchObject({ phase: 'bot', end: null, movesLeft: Infinity })
+    s = playSparBotMove(s, 'd2d4')
+    s = playSparUserMove(s, { from: 'e5', to: 'd4' })
+    expect(s).toMatchObject({ phase: 'bot', movesLeft: Infinity })
+  })
+
+  it('does nothing unless the spar ended on its limit', () => {
+    const running = startSpar(ITALIAN, 'black', 3)
+    expect(playOn(running)).toBe(running)
+    const ended = endSpar(running, 'ended')
+    expect(playOn(ended)).toBe(ended)
   })
 })
