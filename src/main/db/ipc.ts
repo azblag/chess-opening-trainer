@@ -3,6 +3,7 @@ import type Database from 'better-sqlite3'
 import { IPC, type DbStatus } from '../../shared/ipc'
 import { listGames, saveGame, setGameReview } from './games'
 import { importPgnFile } from './imports'
+import { getOverview } from './overview'
 import { recordAttempt } from './progress'
 import { getRepertoire, listRepertoires } from './repertoires'
 import { getSettings, updateSettings } from './settings'
@@ -44,6 +45,11 @@ export function registerDatabaseIpc(db: Database.Database | null, status: DbStat
   ipcMain.handle(IPC.setGameReview, (_event, id: unknown, review: unknown) =>
     setGameReview(need(), id as number, review)
   )
+  ipcMain.handle(IPC.getOverview, (_event, until: unknown) => {
+    const date = new Date(typeof until === 'string' ? until : NaN)
+    if (Number.isNaN(date.getTime())) throw new Error('Invalid date')
+    return getOverview(need(), date)
+  })
   ipcMain.handle(IPC.importPgn, (_event, input: unknown) => {
     if (typeof input !== 'object' || input === null) throw new Error('Invalid import')
     const { fileName, text, name, color, intoId } = input as Record<string, unknown>

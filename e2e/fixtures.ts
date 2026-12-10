@@ -56,12 +56,18 @@ export const test = base.extend<AppFixtures>({
       if (m.type() === 'error') pageErrors.push(m.text())
     })
     page.on('pageerror', (e) => pageErrors.push(String(e)))
-    await page.locator('cg-board piece').first().waitFor()
+    await openDrill(page)
     await use(page)
   }
 })
 
 export { expect }
+
+/** From the home screen, opens a repertoire in the drill and waits for the board. */
+export async function openDrill(page: Page, name = 'Italian Game'): Promise<void> {
+  await page.getByRole('button', { name: `Drill ${name}`, exact: true }).click()
+  await page.locator('cg-board piece').first().waitFor()
+}
 
 /** Clicks a piece and then its target square, like a user would. */
 export async function clickMove(

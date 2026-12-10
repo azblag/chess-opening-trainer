@@ -23,7 +23,9 @@ export type RepertoireLoad =
  * load it again after it changed (an import into it).
  */
 export function useRepertoire(id?: number, version = 0): RepertoireLoad {
-  const [load, setLoad] = useState<RepertoireLoad>({ kind: 'loading' })
+  // Tagged with the request it answers, so an older load is never shown for a newer one.
+  const request = `${id ?? 'first'}:${version}`
+  const [load, setLoad] = useState<{ request: string; load: RepertoireLoad } | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -49,12 +51,12 @@ export function useRepertoire(id?: number, version = 0): RepertoireLoad {
         message: e instanceof Error ? e.message : String(e)
       }))
       .then((result) => {
-        if (!cancelled) setLoad(result)
+        if (!cancelled) setLoad({ request, load: result })
       })
     return () => {
       cancelled = true
     }
-  }, [id, version])
+  }, [id, version, request])
 
-  return load
+  return load?.request === request ? load.load : { kind: 'loading' }
 }

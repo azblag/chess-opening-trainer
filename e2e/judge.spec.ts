@@ -1,6 +1,6 @@
 import { existsSync, renameSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { clickMove, expect, playedMoves, test } from './fixtures'
+import { clickMove, expect, playedMoves, test, openDrill } from './fixtures'
 
 // The app opens on the Italian Game as White, whose only first move is 1. e4.
 
@@ -34,7 +34,7 @@ test.describe('Off-book moves', () => {
     try {
       // Reload so the engine starts again without its files.
       await page.reload()
-      await page.locator('cg-board piece').first().waitFor()
+      await openDrill(page)
       await clickMove(page, 'd2d4')
       const feedback = page.locator('.feedback')
       await expect(feedback).toContainText('✗', { timeout: 15_000 })

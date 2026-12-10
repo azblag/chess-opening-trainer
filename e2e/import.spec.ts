@@ -1,10 +1,17 @@
 import { resolve } from 'node:path'
+import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
+
+/** The import page, from the home screen. */
+async function openImport(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
+  await page.getByRole('button', { name: 'Import PGN' }).click()
+}
 
 const messy = resolve(__dirname, '../src/core/pgn/fixtures/messy.pgn')
 
 test('a messy real-world PGN imports with the right summary', async ({ page, pageErrors }) => {
-  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await openImport(page)
   await page.getByLabel('PGN file').setInputFiles(messy)
 
   // A preview of what's in the file, with a name taken from it.
@@ -42,7 +49,7 @@ test('a messy real-world PGN imports with the right summary', async ({ page, pag
   await expect(page.locator('.panel__status')).toHaveText('Your move as White')
 
   // Importing the same file into it again adds nothing: every move is merged.
-  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await openImport(page)
   await page.getByLabel('PGN file').setInputFiles(messy)
   await form.getByRole('radio', { name: 'One you already have' }).click()
   await form
@@ -56,7 +63,7 @@ test('a messy real-world PGN imports with the right summary', async ({ page, pag
 })
 
 test('a file with no games imports nothing and says why', async ({ page }) => {
-  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await openImport(page)
   await page.getByLabel('PGN file').setInputFiles({
     name: 'notes.pgn',
     mimeType: 'text/plain',

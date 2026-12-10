@@ -4,7 +4,7 @@ import { Chess } from 'chess.js'
 import type { AppApi } from '../src/shared/ipc'
 import { buildOpeningTree, curatedOpenings } from '../src/core/openings'
 import type { Page } from '@playwright/test'
-import { clickMove, expect, playedMoves, playToEnd, test } from './fixtures'
+import { clickMove, expect, playedMoves, playToEnd, test, openDrill } from './fixtures'
 
 const italian = buildOpeningTree(curatedOpenings[0])
 
@@ -27,7 +27,7 @@ test('a finished line flows into a spar that stops after the set number of moves
     (window as unknown as { api: AppApi }).api.updateSettings({ sparMoves: 2 })
   )
   await page.reload()
-  await page.locator('cg-board piece').first().waitFor()
+  await openDrill(page)
 
   const book = await playToEnd(page, italian)
   const start = page.getByRole('button', { name: 'Spar 2 moves' })
@@ -76,7 +76,7 @@ test('closing the popup leaves the spar over, with the choice still in the panel
     (window as unknown as { api: AppApi }).api.updateSettings({ sparMoves: 1 })
   )
   await page.reload()
-  await page.locator('cg-board piece').first().waitFor()
+  await openDrill(page)
   await playToEnd(page, italian)
   await page.getByRole('button', { name: 'Spar 1 move' }).click()
   await expect(page.locator('.panel__status')).toHaveText('Your move as White', {
@@ -112,7 +112,7 @@ test('with the engine down, sparring is off', async ({ page }) => {
   renameSync(engineDir, hidden)
   try {
     await page.reload()
-    await page.locator('cg-board piece').first().waitFor()
+    await openDrill(page)
     await playToEnd(page, italian)
     await expect(page.locator('.spar-prompt')).toContainText(
       'The engine isn’t running, so sparring is off.',
