@@ -108,7 +108,7 @@ A sleek desktop app for learning chess openings. You drill a repertoire line mov
   - timeouts
   - restart on crash
 - **Bot strength mapping:** the slider maps to `UCI_LimitStrength` + `UCI_Elo` at 1320 and above. Below that it uses `Skill Level` plus a shallow depth, because Stockfish's UCI_Elo floor is about 1320.
-- **better-sqlite3** in the main process, exposed to the renderer through typed IPC in the preload script. `electron-builder install-app-deps` rebuilds the native module.
+- **better-sqlite3** in the main process, exposed to the renderer through typed IPC in the preload script. Its prebuilt Node-API binaries load in Electron without a rebuild ([ADR 0002](../adr/0002-packaging-and-sqlite.md)).
 - **Core logic in pure TS modules, independent of the UI** (so it can be tested):
   - `RepertoireTree` (build, merge, enumerate lines)
   - `PgnImporter`
@@ -187,7 +187,7 @@ The order builds a thin working slice first (board → engine → one drill), th
 - [x] 3. **Spike: Stockfish wasm in a Web Worker** inside Electron. Get a bestmove for the start position and confirm whether the threaded build works — _done when: the engine replies in the dev app; findings noted in the README or an ADR_ — _see [ADR 0001](../adr/0001-stockfish-wasm-in-electron.md): both builds work; lite single-threaded is the default_
 - [x] 4. **Spike: packaging.** electron-builder + better-sqlite3 build and launch on Windows, with the CI matrix building all 3 OSes as artifacts — _done when: an installer downloaded from CI opens the app and creates the DB_ — _see [ADR 0002](../adr/0002-packaging-and-sqlite.md): no native rebuild needed; packaged smoke test passes on all 3 OSes_
 - [x] 5. **Board UI:** chessground in a dark, board-centric layout with a side panel, legal moves from chess.js, and a move list — _done when: you can play both sides of a legal game by hand_ — _includes promotion picker, undo, flip, new game; game rules helpers in `src/core/game.ts`_
-- [ ] 6. **`EngineService`:** a UCI client with a request queue, timeouts, auto-restart, an "engine down" state, and Elo → UCI option mapping (unit-tested with a fake engine) — _done when: tests pass and the eval bar shows a live eval in the app_
+- [x] 6. **`EngineService`:** a UCI client with a request queue, timeouts, auto-restart, an "engine down" state, and Elo → UCI option mapping (unit-tested with a fake engine) — _done when: tests pass and the eval bar shows a live eval in the app_ — _`src/core/engine/`; the eval bar sits left of the board, with a show/hide switch and an engine-down state_
 - [ ] 7. **`RepertoireTree` + the first curated opening** (one line set as JSON/PGN). Build the tree and enumerate lines, with tests — _done when: tests enumerate the expected lines_
 - [ ] 8. **Thin slice: strict drill.** Play your side of one curated line; the bot plays book replies; wrong moves are rejected and you retry — _done when: you can finish a full line in the app_
 - [ ] 9. **Playwright Electron smoke test** for the drill, added to CI (xvfb) — _done when: CI runs it green_
