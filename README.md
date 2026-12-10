@@ -22,6 +22,7 @@ Requires Node.js 22 or newer.
 npm install
 npm run dev        # start the app with hot reload
 npm test           # Vitest unit tests (npm run test:watch to watch)
+npm run test:e2e   # builds the app and drives it with Playwright
 npm run lint       # ESLint
 npm run typecheck  # TypeScript
 npm run format     # Prettier

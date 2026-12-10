@@ -40,12 +40,19 @@ The squash-merge commit title on `main` should follow the same format.
 
 ```bash
 npm test
+npm run test:e2e   # builds the app, then runs the Playwright tests
 npm run lint
 npm run typecheck
 npm run format
 ```
 
 ## Troubleshooting
+
+- **PowerShell says "running scripts is disabled on this system"** when you run `npm`. Windows blocks PowerShell scripts by default, and `npm` is one. Either run `npm.cmd` instead (`npm.cmd run dev`), or allow local scripts for your user once:
+
+  ```powershell
+  Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+  ```
 
 - **`npm ci` fails compiling better-sqlite3** (for example "The Windows SDK version … was not found"). The compile isn't needed, because the package ships prebuilt binaries. Install without scripts, then run the project's own setup:
 
