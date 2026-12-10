@@ -164,7 +164,7 @@ A sleek desktop app for learning chess openings. You drill a repertoire line mov
 
 ## Open questions
 
-- Which 10-15 openings go in the curated set, and how deep should the lines go (about 8-12 moves)?
+- ~~Which 10-15 openings go in the curated set, and how deep should the lines go?~~ Decided: the classical mix, 11 openings (White: Italian, Ruy Lopez, Queen's Gambit, London, English; Black: Sicilian, Caro-Kann, French, QGD, Slav, King's Indian), 3-5 annotated lines each, 4-12 moves deep _(decided by user)_.
 - Does one "line" in the scheduler equal one root-to-leaf path, or are lines grouped by opening chapter?
 - Should "playable, not your line" moves be offered for adding to the repertoire?
 
@@ -199,7 +199,7 @@ The order builds a thin working slice first (board → engine → one drill), th
 - [x] 15. **Post-game review:** background analysis, `ReviewClassifier` (tested), and a clickable mistake list showing the better move — _done when: the review lists the classified moves after a spar_ (e2e: two hung pieces show up as blunders, with the position and better move on click; the game and its review are saved to `games`. Evals are capped at ±10 pawns before comparing, so a won game staying won isn't a blunder.)
 - [x] 16. **`PgnImporter`:** nested variations, truncate at an illegal move, merge duplicates, and a summary screen, with thorough tests — _done when: a messy real-world PGN imports with the right summary_ (`src/core/pgn/`: a forgiving parser plus the importer; the fixture `messy.pgn` has CRLF line endings, clock and arrow commands, 3-deep variations, `0-0`, glyphs, a set-up position, a repeated game, an illegal move and an unclosed comment. Imports go through a new Import tab, which also lists repertoires to drill until the home screen in task 17. Games from a set-up position are left out, as repertoires start from the opening position.)
 - [x] 17. **Home screen:** repertoires, due-today counts, per-opening accuracy, and a settings panel (threshold, N, default Elo) — _done when: the main flow from the spec works end to end_ (e2e `home.spec.ts`: home, a setting changed, drill, spar, review, then home with the line scheduled and the accuracy counted. Home is set like a contents page, by color; "due today" counts lines due by the end of the local day, and new lines are shown apart. Accuracy is the share of drills passed. Import moved from a tab to a button on home.)
-- [ ] 18. **Fill out the curated set** to 10-15 openings with annotations (resolve the open question first) — _done when: every line passes a validity test (all moves legal)_
+- [x] 18. **Fill out the curated set** to 10-15 openings with annotations (resolve the open question first) — _done when: every line passes a validity test (all moves legal)_ (48 lines in `src/core/openings/`. Besides legality, the tests check that every line ends on the user's move, each position has one answer for the user, every line has a note, and lines are 4-12 moves deep.)
 - [ ] 19. **UI polish pass:** animations, spacing, the engine-down banner, empty states, keyboard shortcuts (←/→ through moves) — _done when: a manual checklist passes_
 - [ ] 20. **Release pipeline:** a tag-triggered Actions workflow publishes installers for all 3 OSes to GitHub Releases — _done when: the `v0.9.0` release has 3 working installers_
 - [ ] 21. **README polish:** pitch, demo GIF, screenshots, download links, build-from-source steps, unsigned-app notes, CI badge, license — _done when: a stranger could install or build it from the README_

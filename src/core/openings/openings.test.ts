@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseMovetext } from '../repertoire/movetext'
-import { RepertoireTree } from '../repertoire/RepertoireTree'
+import { RepertoireTree, type RepertoireNode } from '../repertoire/RepertoireTree'
 import { buildOpeningTree, curatedOpenings } from './index'
 import { italianGame } from './italian-game'
 
@@ -21,6 +21,34 @@ describe.each(curatedOpenings.map((o) => [o.name, o] as const))('%s', (_name, op
       const leaf = line.nodes.at(-1)!
       expect(tree.isUserToMove(leaf), line.key).toBe(false)
     }
+  })
+
+  it('answers each position one way, so the drill always wants the same move', () => {
+    const tree = buildOpeningTree(opening)
+    const walk = (node: RepertoireNode): void => {
+      if (tree.isUserToMove(node)) {
+        expect(
+          node.children.length,
+          tree
+            .path(node)
+            .map((n) => n.san)
+            .join(' ')
+        ).toBeLessThanOrEqual(1)
+      }
+      node.children.forEach(walk)
+    }
+    walk(tree.root)
+  })
+
+  it('has a note on most lines, and lines 4 to 12 moves deep', () => {
+    const tree = buildOpeningTree(opening)
+    for (const line of tree.lines()) {
+      const fullMoves = Math.ceil(line.nodes.length / 2)
+      expect(fullMoves, line.key).toBeGreaterThanOrEqual(4)
+      expect(fullMoves, line.key).toBeLessThanOrEqual(12)
+    }
+    const annotated = tree.lines().filter((l) => l.nodes.some((n) => n.annotation))
+    expect(annotated.length).toBe(tree.lines().length)
   })
 
   it('never annotates the same move two different ways', () => {
@@ -58,5 +86,14 @@ describe('Italian Game', () => {
 
   it('carries the annotations', () => {
     expect(tree.nodeAt(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'])!.annotation).toMatch(/f7/)
+  })
+})
+
+describe('the curated set', () => {
+  it('has 10 to 15 openings, for both colors', () => {
+    expect(curatedOpenings.length).toBeGreaterThanOrEqual(10)
+    expect(curatedOpenings.length).toBeLessThanOrEqual(15)
+    expect(curatedOpenings.filter((o) => o.color === 'white').length).toBeGreaterThanOrEqual(4)
+    expect(curatedOpenings.filter((o) => o.color === 'black').length).toBeGreaterThanOrEqual(4)
   })
 })

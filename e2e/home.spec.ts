@@ -3,6 +3,9 @@ import { buildOpeningTree, curatedOpenings } from '../src/core/openings'
 import { clickMove, expect, openDrill, playedMoves, playToEnd, test } from './fixtures'
 
 const italian = buildOpeningTree(curatedOpenings[0])
+const allLines = curatedOpenings.reduce((n, o) => n + o.lines.length, 0)
+// Start drill opens the opening with the most new lines (the first, on a tie).
+const first = [...curatedOpenings].sort((a, b) => b.lines.length - a.lines.length)[0]
 
 test('the main flow: home, settings, drill, spar, review, and back home updated', async ({
   page,
@@ -11,7 +14,15 @@ test('the main flow: home, settings, drill, spar, review, and back home updated'
   // Launch lands on home; the fixture went on to the drill, so come back.
   await page.getByRole('button', { name: 'Home', exact: true }).click()
   const lede = page.locator('.home__lede')
-  await expect(lede).toHaveText('Nothing due today. 4 new lines to learn. Start with Italian Game.')
+  await expect(lede).toHaveText(
+    `Nothing due today. ${allLines} new lines to learn. Start with ${first.name}.`
+  )
+  await expect(page.getByRole('region', { name: 'As White' }).getByRole('button')).toHaveCount(
+    curatedOpenings.filter((o) => o.color === 'white').length
+  )
+  await expect(page.getByRole('region', { name: 'As Black' }).getByRole('button')).toHaveCount(
+    curatedOpenings.filter((o) => o.color === 'black').length
+  )
   const row = page.getByRole('button', { name: 'Drill Italian Game', exact: true })
   await expect(row).toContainText('new')
   await expect(row).toContainText('–')
@@ -22,7 +33,8 @@ test('the main flow: home, settings, drill, spar, review, and back home updated'
   await expect(settings.locator('output[for="setting-spar"]')).toHaveText('1 move')
 
   // Drill the line, spar one move, and see the review.
-  await page.getByRole('button', { name: 'Start drill' }).click()
+  await expect(page.getByRole('button', { name: 'Start drill' })).toBeVisible()
+  await row.click()
   await page.locator('cg-board piece').first().waitFor()
   await playToEnd(page, italian)
   await page.getByRole('button', { name: 'Spar 1 move' }).click()
@@ -42,7 +54,9 @@ test('the main flow: home, settings, drill, spar, review, and back home updated'
 
   // Home again: the passed line is scheduled, and the accuracy counts it.
   await page.getByRole('button', { name: 'Home', exact: true }).click()
-  await expect(lede).toHaveText('Nothing due today. 3 new lines to learn. Start with Italian Game.')
+  await expect(lede).toHaveText(
+    `Nothing due today. ${allLines - 1} new lines to learn. Start with ${first.name}.`
+  )
   await expect(row).toContainText('3 new')
   await expect(row).toContainText('100%')
   await expect(row).toContainText('4 lines, 1 drill')

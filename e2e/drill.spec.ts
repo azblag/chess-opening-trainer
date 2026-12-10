@@ -1,7 +1,7 @@
 import { buildOpeningTree, curatedOpenings } from '../src/core/openings'
-import { clickMove, expect, playToEnd, playedMoves, test } from './fixtures'
+import { clickMove, expect, openDrill, playToEnd, playedMoves, test } from './fixtures'
 
-// The app opens on a drill of the first curated opening.
+// The fixture opens a drill of the first curated opening, the Italian Game.
 const opening = curatedOpenings[0]
 const tree = buildOpeningTree(opening)
 
@@ -50,4 +50,15 @@ test.describe('Drill', () => {
     )
     await expect(page.locator('cg-container svg.cg-shapes g')).not.toHaveCount(0)
   })
+})
+
+test('a Black repertoire drills from the other side, with the bot moving first', async ({
+  page
+}) => {
+  const caroKann = curatedOpenings.find((o) => o.id === 'caro-kann')!
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
+  await openDrill(page, caroKann.name)
+  await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/)
+  const line = await playToEnd(page, buildOpeningTree(caroKann))
+  expect(line.startsWith('e4 c6')).toBe(true)
 })
