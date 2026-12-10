@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest'
+import { endSpar, playSparBotMove, playSparUserMove, sparFen, sparGame, startSpar } from './spar'
+
+const ITALIAN = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3']
+
+describe('startSpar', () => {
+  it('starts where the book ended, with the side to move', () => {
+    // The line ends on White's c3, so Black (the bot, if the user is White) moves first.
+    const asWhite = startSpar(ITALIAN, 'white', 3)
+    expect(asWhite).toMatchObject({ phase: 'bot', movesLeft: 3, moves: [], end: null })
+    expect(sparFen(asWhite)).toBe(sparGame(asWhite).fen())
+
+    const asBlack = startSpar(ITALIAN, 'black', 3)
+    expect(asBlack.phase).toBe('user')
+  })
+
+  it('asks for at least one move', () => {
+    expect(startSpar(ITALIAN, 'black', 0).movesLeft).toBe(1)
+  })
+})
+
+describe('playing a spar', () => {
+  it('alternates bot and user and stops after the user’s last move', () => {
+    let s = startSpar(ITALIAN, 'white', 2)
+    s = playSparBotMove(s, 'g8f6')
+    expect(s).toMatchObject({ phase: 'user', movesLeft: 2 })
+    s = playSparUserMove(s, { from: 'd2', to: 'd4' })
+    expect(s).toMatchObject({ phase: 'bot', movesLeft: 1 })
+    s = playSparBotMove(s, 'e5d4')
+    s = playSparUserMove(s, { from: 'c3', to: 'd4' })
+    expect(s).toMatchObject({ phase: 'over', movesLeft: 0, end: { kind: 'limit' } })
+    expect(s.moves.map((m) => `${m.by}:${m.san}`)).toEqual([
+      'bot:Nf6',
+      'user:d4',
+      'bot:exd4',
+      'user:cxd4'
+    ])
+  })
+
+  it('ignores illegal and out-of-turn moves', () => {
+    const s = startSpar(ITALIAN, 'white', 2)
+    expect(playSparUserMove(s, { from: 'd2', to: 'd4' })).toBe(s) // bot's turn
+    const userTurn = playSparBotMove(s, 'g8f6')
+    expect(playSparUserMove(userTurn, { from: 'd2', to: 'd5' })).toBe(userTurn)
+  })
+
+  it('refuses an illegal engine move', () => {
+    expect(() => playSparBotMove(startSpar(ITALIAN, 'white', 2), 'e1e3')).toThrow(/illegal/)
+  })
+
+  it('ends early on checkmate', () => {
+    // 1. f3 e5 2. g4 ... and the bot mates with Qh4#.
+    let s = startSpar(['f3', 'e5', 'g4'], 'white', 5)
+    s = playSparBotMove(s, 'd8h4')
+    expect(s).toMatchObject({ phase: 'over', end: { kind: 'checkmate', winner: 'black' } })
+  })
+
+  it('counts the book moves toward threefold repetition', () => {
+    let s = startSpar(['Nf3', 'Nf6', 'Ng1', 'Ng8', 'Nf3', 'Nf6'], 'white', 5)
+    s = playSparUserMove(s, { from: 'f3', to: 'g1' })
+    s = playSparBotMove(s, 'f6g8')
+    expect(s.end).toEqual({ kind: 'draw', reason: 'threefold repetition' })
+  })
+
+  it('ends when the user stops or the engine fails, once', () => {
+    const s = startSpar(ITALIAN, 'white', 4)
+    const ended = endSpar(s, 'ended')
+    expect(ended).toMatchObject({ phase: 'over', end: { kind: 'ended' } })
+    expect(endSpar(ended, 'engine')).toBe(ended)
+    expect(endSpar(s, 'engine').end).toEqual({ kind: 'engine' })
+  })
+})

@@ -14,14 +14,16 @@ import { DEFAULT_JUDGE, judgeMove } from '../../../core/judge/moveJudge'
 import type { RepertoireNode } from '../../../core/repertoire/RepertoireTree'
 import { chooseUrgentReply } from '../../../core/scheduler/chooseReply'
 import type { StoredLine } from '../../../shared/ipc'
-import { DEFAULT_SETTINGS } from '../../../shared/settings'
+import { DEFAULT_SETTINGS, SETTING_RANGES, type Settings } from '../../../shared/settings'
 import { Board } from '../board/Board'
 import { PromotionPicker } from '../board/PromotionPicker'
 import type { PromotionPiece } from '../board/useChessGame'
 import { getEngine } from '../engine/engine'
+import { useEngineState } from '../engine/useEngine'
 import { useEvalPanel } from '../engine/useEvalPanel'
 import { MoveList } from '../panel/MoveList'
 import type { LoadedRepertoire } from '../repertoire/useRepertoire'
+import { SparView } from './SparView'
 import { TrainerLayout } from './TrainerLayout'
 
 /** Long enough to see the user's move land before the bot answers. */
@@ -59,12 +61,15 @@ export function DrillView({
   )
   // Bumped to put a rejected move back: the position itself hasn't changed.
   const [syncKey, setSyncKey] = useState(0)
-  const [thresholdPawns, setThresholdPawns] = useState(DEFAULT_SETTINGS.offBookThresholdPawns)
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
+  const thresholdPawns = settings.offBookThresholdPawns
+  // Set while sparring past the end of the line.
+  const [sparring, setSparring] = useState(false)
 
   useEffect(() => {
     window.api
       .getSettings()
-      .then((s) => setThresholdPawns(s.offBookThresholdPawns))
+      .then(setSettings)
       .catch(() => {
         // Keep the default.
       })
@@ -160,12 +165,42 @@ export function DrillView({
   const restart = (): void => {
     setPendingPromotion(null)
     setSaved({ kind: 'idle' })
+    setSparring(false)
     setDrill(startDrill(tree))
   }
 
-  // The live eval pauses while a move is judged, so the judge isn't queued behind it.
-  const evalPanel = useEvalPanel(node.fen, status, opening.color, false, phase === 'judging')
+  const setBotElo = (botElo: number): void => {
+    setSettings((s) => ({ ...s, botElo }))
+    window.api.updateSettings({ botElo }).catch(() => {
+      // Kept for this session only.
+    })
+  }
+
+  // The live eval pauses while a move is judged, so the judge isn't queued behind it,
+  // and while sparring, where the spar has its own.
+  const evalPanel = useEvalPanel(
+    node.fen,
+    status,
+    opening.color,
+    false,
+    phase === 'judging' || sparring
+  )
   const opponent = opening.color === 'white' ? 'black' : 'white'
+
+  if (sparring) {
+    return (
+      <SparView
+        bookSans={drillMoves(tree, drill)}
+        bookNotes={notes}
+        userColor={opening.color}
+        userMoves={settings.sparMoves}
+        botElo={settings.botElo}
+        title={opening.name}
+        modeSwitch={modeSwitch}
+        onExit={restart}
+      />
+    )
+  }
 
   const statusLine =
     phase === 'done'
@@ -212,6 +247,15 @@ export function DrillView({
           </p>
 
           <Feedback drill={drill} saved={saved} opponent={sideName(opponent)} />
+
+          {phase === 'done' && status.kind !== 'checkmate' && status.kind !== 'draw' && (
+            <SparPrompt
+              moves={settings.sparMoves}
+              botElo={settings.botElo}
+              onEloChange={setBotElo}
+              onStart={() => setSparring(true)}
+            />
+          )}
 
           {evalPanel.readout}
 
@@ -354,5 +398,51 @@ function Feedback({
     <p className={`feedback${tone ? ` feedback--${tone}` : ''}`} aria-live="polite">
       {content}
     </p>
+  )
+}
+
+/** At the end of a line: play on against the engine, at a strength you choose. */
+function SparPrompt({
+  moves,
+  botElo,
+  onEloChange,
+  onStart
+}: {
+  moves: number
+  botElo: number
+  onEloChange(elo: number): void
+  onStart(): void
+}): React.JSX.Element {
+  const engineDown = useEngineState() === 'down'
+  const range = SETTING_RANGES.botElo
+  return (
+    <section className="spar-prompt" aria-label="Continue sparring">
+      <h2 className="spar-prompt__title">Continue sparring?</h2>
+      <p className="spar-prompt__lede">
+        Play on from here against the engine, as if the game were real.
+      </p>
+      <label className="spar-prompt__elo">
+        <span>
+          Bot strength <output className="spar-prompt__value">{botElo}</output>
+        </span>
+        <input
+          type="range"
+          min={range.min}
+          max={range.max}
+          step={range.step}
+          value={botElo}
+          disabled={engineDown}
+          onChange={(e) => onEloChange(Number(e.target.value))}
+        />
+      </label>
+      {engineDown ? (
+        <p className="spar-prompt__off">The engine isn’t running, so sparring is off.</p>
+      ) : (
+        // Focused so Enter starts the spar straight from the finished line.
+        <button className="spar-prompt__start" autoFocus onClick={onStart}>
+          Spar {moves} {moves === 1 ? 'move' : 'moves'}
+        </button>
+      )}
+    </section>
   )
 }
