@@ -10,12 +10,12 @@ import {
   type DrillState
 } from '../../../core/drill/drill'
 import { gameStatus, isPromotionMove, legalDests, turnColor } from '../../../core/game'
-import { buildOpeningTree, type CuratedOpening } from '../../../core/openings'
 import { Board } from '../board/Board'
 import { PromotionPicker } from '../board/PromotionPicker'
 import type { PromotionPiece } from '../board/useChessGame'
 import { useEvalPanel } from '../engine/useEvalPanel'
 import { MoveList } from '../panel/MoveList'
+import type { LoadedRepertoire } from '../repertoire/useRepertoire'
 import { TrainerLayout } from './TrainerLayout'
 
 /** Long enough to see the user's move land before the bot answers. */
@@ -27,13 +27,13 @@ const sideName = (c: 'white' | 'black'): string => (c === 'white' ? 'White' : 'B
 
 /** Play your side of an opening; the bot answers from the book. */
 export function DrillView({
-  opening,
+  repertoire,
   modeSwitch
 }: {
-  opening: CuratedOpening
+  repertoire: LoadedRepertoire
   modeSwitch: React.ReactNode
 }): React.JSX.Element {
-  const tree = useMemo(() => buildOpeningTree(opening), [opening])
+  const { tree, summary: opening } = repertoire
   const [drill, setDrill] = useState<DrillState>(() => startDrill(tree))
   const [pendingPromotion, setPendingPromotion] = useState<{ from: string; to: string } | null>(
     null
@@ -139,7 +139,7 @@ export function DrillView({
           {modeSwitch}
           <header className="panel__header">
             <h1 className="panel__title">{opening.name}</h1>
-            <p className="panel__lede">{opening.summary}</p>
+            {opening.description && <p className="panel__lede">{opening.description}</p>}
           </header>
 
           <p className={phase === 'done' ? 'panel__status panel__status--final' : 'panel__status'}>

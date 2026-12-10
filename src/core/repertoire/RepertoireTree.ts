@@ -126,6 +126,33 @@ export class RepertoireTree {
     return result
   }
 
+  /**
+   * Adds one move after `parent` (or returns it if it's already there). Throws
+   * IllegalMoveError if the move isn't legal in that position.
+   */
+  addMove(parent: RepertoireNode, san: string, annotation?: string): RepertoireNode {
+    const chess = new Chess(parent.fen)
+    let move
+    try {
+      move = chess.move(san)
+    } catch {
+      throw new IllegalMoveError(parent.ply + 1, san, parent.fen)
+    }
+    const existing = this.child(parent, move.san)
+    if (existing) return existing
+    const node: RepertoireNode = {
+      san: move.san,
+      uci: move.from + move.to + (move.promotion ?? ''),
+      fen: chess.fen(),
+      ply: parent.ply + 1,
+      ...(annotation ? { annotation } : {}),
+      parent,
+      children: []
+    }
+    parent.children.push(node)
+    return node
+  }
+
   /** The book move from `node` matching this SAN, if there is one. */
   child(node: RepertoireNode, san: string): RepertoireNode | undefined {
     return node.children.find((c) => c.san === san)

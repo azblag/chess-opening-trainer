@@ -1,15 +1,20 @@
-import { app, shell, BrowserWindow, ipcMain, session } from 'electron'
+import { app, shell, BrowserWindow, session } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { APP_ORIGIN, ISOLATION_HEADERS, handleAppProtocol, registerAppScheme } from './appProtocol'
-import { openDatabase, type DbStatus } from './db'
+import type { DbStatus } from '../shared/ipc'
+import { registerDatabaseIpc } from './db/ipc'
+import { openDatabase } from './db/database'
 import { isSmokeTest, runSmokeTest } from './smokeTest'
 
 registerAppScheme()
 
-// Keep development data (database, reports) apart from an installed copy of the app.
-if (!app.isPackaged) app.setPath('userData', `${app.getPath('userData')}-dev`)
+// Keep development data (database, reports) apart from an installed copy of the app,
+// unless a data folder was given explicitly (the end-to-end tests pass one each).
+if (!app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')) {
+  app.setPath('userData', `${app.getPath('userData')}-dev`)
+}
 
 function createWindow(dbStatus: DbStatus): void {
   // Create the browser window.
@@ -80,9 +85,10 @@ app.whenReady().then(() => {
     })
   }
 
-  const dbStatus = openDatabase()
+  const { db, status: dbStatus } = openDatabase(join(app.getPath('userData'), 'trainer.db'))
   if (!dbStatus.ok) console.error(`[db] failed to open ${dbStatus.path}: ${dbStatus.error}`)
-  ipcMain.handle('db:status', () => dbStatus)
+  registerDatabaseIpc(db, dbStatus)
+  app.on('will-quit', () => db?.close())
 
   createWindow(dbStatus)
 
