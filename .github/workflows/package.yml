@@ -1,0 +1,89 @@
+name: Package
+
+# Builds the installers on Windows, macOS and Linux, launches each packaged app in
+# smoke-test mode (SQLite + Stockfish must work), and uploads the installers as artifacts.
+# Runs when packaging-related files change, or by hand from the Actions tab.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'electron-builder.yml'
+      - 'electron.vite.config.ts'
+      - 'build/**'
+      - 'resources/**'
+      - 'scripts/**'
+      - 'src/main/**'
+      - 'src/preload/**'
+      - '.github/workflows/package.yml'
+
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: --win
+            artifacts: |
+              dist/*.exe
+          - os: macos-latest
+            platform: --mac
+            artifacts: |
+              dist/*.dmg
+          - os: ubuntu-latest
+            platform: --linux
+            artifacts: |
+              dist/*.AppImage
+              dist/*.deb
+    env:
+      # Unsigned builds (see spec non-goals): stop electron-builder looking for certificates.
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build app
+        run: npx electron-vite build
+
+      - name: Package installers
+        run: npx electron-builder ${{ matrix.platform }} --publish never
+
+      - name: Install xvfb (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+
+      - name: Smoke test packaged app (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run smoke:packaged
+
+      - name: Smoke test packaged app
+        if: runner.os != 'Linux'
+        run: npm run smoke:packaged
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ runner.os }}
+          path: ${{ matrix.artifacts }}
+          if-no-files-found: error
+          retention-days: 14
