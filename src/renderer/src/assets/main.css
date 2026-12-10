@@ -333,13 +333,15 @@ button {
 
 .panel__controls {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding-top: 16px;
   border-top: 1px solid var(--rule);
 }
 
 .panel__controls button {
-  flex: 1;
+  flex: 1 1 auto;
+  white-space: nowrap;
   padding: 8px 6px;
   background: transparent;
   border: 1px solid var(--rule);
@@ -606,4 +608,71 @@ button {
 .spar__left {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+/* ---- A question asked over the board (e.g. play the spar to the end?) ---- */
+
+.board-dialog {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: rgb(21 24 19 / 0.55);
+  border-radius: 6px;
+}
+
+.board-dialog__card {
+  display: grid;
+  gap: 10px;
+  width: min(340px, 80%);
+  padding: 18px 20px;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-top: 2px solid var(--brass);
+  border-radius: 6px;
+  box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.8);
+}
+
+.board-dialog__title {
+  margin: 0;
+  font-family: var(--font-book);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--paper);
+}
+
+.board-dialog__text {
+  margin: 0;
+  color: var(--muted);
+}
+
+.board-dialog__actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.board-dialog__actions button {
+  padding: 7px 14px;
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.board-dialog__actions button:hover {
+  border-color: var(--muted);
+}
+
+.board-dialog__actions .board-dialog__primary {
+  background: var(--brass);
+  color: var(--ground);
+  border-color: var(--brass);
+  font-weight: 600;
+}
+
+.board-dialog__actions .board-dialog__primary:hover {
+  background: color-mix(in srgb, var(--brass) 88%, var(--paper));
 }
