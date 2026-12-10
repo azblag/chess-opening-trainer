@@ -483,3 +483,33 @@ button {
     animation: none !important;
   }
 }
+
+/* ---- Whole-window messages (loading, nothing to drill, errors) ---- */
+
+.app-message {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  height: 100%;
+  padding: var(--gutter);
+  color: var(--muted);
+  text-align: center;
+}
+
+.app-message p {
+  max-width: 48ch;
+}
+
+.app-message button {
+  padding: 8px 14px;
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.app-message button:hover {
+  border-color: var(--muted);
+}

@@ -1,7 +1,7 @@
 import { app, type BrowserWindow } from 'electron'
 import { writeFileSync } from 'fs'
 import { join } from 'path'
-import type { DbStatus } from './db'
+import type { DbStatus } from '../shared/ipc'
 
 // Smoke-test mode (SMOKE_TEST=1): the renderer runs the engine spike, then the main process
 // writes everything to <userData>/smoke-report.json, prints it and quits. Works the same

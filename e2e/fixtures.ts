@@ -18,19 +18,29 @@ export interface AppFixtures {
   pageErrors: string[]
 }
 
+/** A new, empty data folder for one test. */
+export function makeDataDir(): string {
+  return mkdtempSync(join(tmpdir(), 'chess-trainer-e2e-'))
+}
+
+/** Launches the built app with its data (the database) in `dataDir`. */
+export function launchApp(dataDir: string): Promise<ElectronApplication> {
+  return electron.launch({
+    args: [
+      projectRoot,
+      `--user-data-dir=${dataDir}`,
+      // Ubuntu CI runners can't start Chromium's sandbox for an unpackaged Electron.
+      ...(process.env.CI && process.platform === 'linux' ? ['--no-sandbox'] : [])
+    ],
+    cwd: projectRoot
+  })
+}
+
 /** Launches the built app with a fresh data folder, so tests never share a database. */
 export const test = base.extend<AppFixtures>({
   app: async ({}, use) => {
-    const dataDir = mkdtempSync(join(tmpdir(), 'chess-trainer-e2e-'))
-    const app = await electron.launch({
-      args: [
-        projectRoot,
-        `--user-data-dir=${dataDir}`,
-        // Ubuntu CI runners can't start Chromium's sandbox for an unpackaged Electron.
-        ...(process.env.CI && process.platform === 'linux' ? ['--no-sandbox'] : [])
-      ],
-      cwd: projectRoot
-    })
+    const dataDir = makeDataDir()
+    const app = await launchApp(dataDir)
     await use(app)
     await app.close()
     rmSync(dataDir, { recursive: true, force: true })

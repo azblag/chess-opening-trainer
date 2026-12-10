@@ -1,10 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
-import type { AppApi } from '../shared/ipc'
+import { IPC, type AppApi } from '../shared/ipc'
 
 // The only bridge between the renderer and the main process (database, files).
 const api: AppApi = {
-  getDbStatus: () => ipcRenderer.invoke('db:status')
+  getDbStatus: () => ipcRenderer.invoke(IPC.dbStatus),
+  listRepertoires: () => ipcRenderer.invoke(IPC.listRepertoires),
+  getRepertoire: (id) => ipcRenderer.invoke(IPC.getRepertoire, id)
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

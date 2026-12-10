@@ -33,7 +33,7 @@ The spec flagged two packaging risks: better-sqlite3 is a native module that mig
 
 - All eight OS/CPU binaries of better-sqlite3 (about 16 MB) are packed into every installer. Trimming them per platform is possible but not worth the config yet.
 - Installers are unsigned (a spec non-goal). Windows SmartScreen and macOS Gatekeeper will warn; the README must explain how to open the app (task 21).
-- The real schema, migrations and typed IPC come in task 10. `src/main/db.ts` is a spike that only counts launches.
+- The real schema, migrations and typed IPC come in task 10. `src/main/db.ts` is a spike that only counts launches. (Since replaced: see [ADR 0003](0003-repertoire-storage.md).)
 
 ## Addendum (task 6): npm compiles it anyway when it can
 
