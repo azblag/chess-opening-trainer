@@ -84,6 +84,11 @@ jobs:
         if: runner.os != 'Linux'
         run: npm run smoke:packaged
 
+      - name: Install Rosetta (macOS)
+        if: runner.os == 'macOS'
+        # Apple silicon runners don't always have it; it's needed to run the Intel build.
+        run: softwareupdate --install-rosetta --agree-to-license || true
+
       - name: Smoke test the Intel build under Rosetta (macOS)
         if: runner.os == 'macOS'
         run: npm run smoke:packaged -- mac
