@@ -361,6 +361,11 @@ button {
   font-size: 11px;
 }
 
+.replies__name {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .replies__eval {
   color: var(--muted);
   font-size: 12px;
@@ -389,6 +394,22 @@ button {
 
 .replies__auto:hover {
   color: var(--paper);
+}
+
+/* A known trap's note, once asked for (or at the end). */
+.trap-note {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--brass);
+  color: var(--paper);
+  font-family: var(--font-book);
+  line-height: 1.5;
+  animation: appear 200ms ease-out;
+}
+
+.trap-note__label {
+  color: var(--brass);
+  font-weight: 600;
 }
 
 /* The end of a coached spar. */

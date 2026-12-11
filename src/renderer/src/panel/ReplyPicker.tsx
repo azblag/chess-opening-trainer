@@ -6,7 +6,9 @@ import {
   type EngineReply
 } from '../../../core/coach/replies'
 import { formatPawns } from '../../../core/coach/verdict'
+import { Chess } from 'chess.js'
 import type { Color } from '../../../core/game'
+import type { Trap } from '../../../core/openings/traps'
 import type { RepertoireNode } from '../../../core/repertoire/RepertoireTree'
 import { getEngine } from '../engine/engine'
 import { useEngineState } from '../engine/useEngine'
@@ -14,9 +16,11 @@ import { useEngineState } from '../engine/useEngine'
 /** The multi-line search for the engine's replies. */
 const REPLIES_MS = 300
 
-/** What the user picked: a book reply, or an engine one (with the eval it starts from). */
+/** What the user picked: a book reply, a known trap, or an engine reply (with its eval). */
 export type ReplyPick =
-  { kind: 'book'; san: string } | { kind: 'engine'; reply: EngineReply; bestCp: number }
+  | { kind: 'book'; san: string }
+  | { kind: 'trap'; trap: Trap }
+  | { kind: 'engine'; reply: EngineReply; bestCp: number }
 
 type EngineSearch =
   { kind: 'searching' } | { kind: 'done'; result: EngineReplies | null } | { kind: 'off' }
@@ -29,6 +33,7 @@ export function ReplyPicker({
   node,
   userColor,
   urgentSan,
+  traps,
   onPick,
   onLetBotChoose
 }: {
@@ -37,6 +42,8 @@ export function ReplyPicker({
   userColor: Color
   /** The scheduler's pick, marked in the list. */
   urgentSan: string
+  /** Known traps for this position. */
+  traps: readonly Trap[]
   onPick(pick: ReplyPick): void
   onLetBotChoose(): void
 }): React.JSX.Element {
@@ -51,12 +58,13 @@ export function ReplyPicker({
   useEffect(() => {
     if (engineDown) return
     const controller = new AbortController()
-    const bookUcis = node.children.map((n) => n.uci!)
+    // Book replies and traps are listed already, so the engine's list leaves them out.
+    const listed = [...node.children.map((n) => n.uci!), ...trapUcis(node.fen, traps)]
     getEngine()
       .analyze(node.fen, {
         movetime: REPLIES_MS,
-        // Enough lines to have three left after the book's are set aside.
-        multiPv: bookUcis.length + MAX_ENGINE_REPLIES,
+        // Enough lines to have three left after those are set aside.
+        multiPv: listed.length + MAX_ENGINE_REPLIES,
         signal: controller.signal
       })
       .then((analysis) =>
@@ -64,7 +72,7 @@ export function ReplyPicker({
           of: node,
           state: {
             kind: 'done',
-            result: engineReplies(node.fen, analysis.lines ?? [], bookUcis, userColor)
+            result: engineReplies(node.fen, analysis.lines ?? [], listed, userColor)
           }
         })
       )
@@ -72,7 +80,7 @@ export function ReplyPicker({
         if (!controller.signal.aborted) setSearch({ of: node, state: { kind: 'off' } })
       })
     return () => controller.abort()
-  }, [node, userColor, engineDown])
+  }, [node, userColor, engineDown, traps])
 
   return (
     <section className="replies" aria-label="Choose the reply">
@@ -95,7 +103,23 @@ export function ReplyPicker({
         ))}
       </ul>
 
-      <h3 className="replies__group">Outside your book</h3>
+      {traps.length > 0 && (
+        <>
+          <h3 className="replies__group">Known traps</h3>
+          <ul className="replies__list">
+            {traps.map((trap) => (
+              <li key={trap.reply}>
+                <button className="replies__move" onClick={() => onPick({ kind: 'trap', trap })}>
+                  <span className="replies__san">{trap.reply}</span>
+                  <span className="replies__name">{trap.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <h3 className="replies__group">Engine picks outside your book</h3>
       {engine.kind === 'searching' && <p className="replies__note">The engine is looking…</p>}
       {engine.kind === 'off' && (
         <p className="replies__note">The engine isn’t running, so only book replies are here.</p>
@@ -126,4 +150,15 @@ export function ReplyPicker({
       </button>
     </section>
   )
+}
+
+function trapUcis(fen: string, traps: readonly Trap[]): string[] {
+  return traps.flatMap((t) => {
+    try {
+      const move = new Chess(fen).move(t.reply)
+      return [move.from + move.to + (move.promotion ?? '')]
+    } catch {
+      return []
+    }
+  })
 }

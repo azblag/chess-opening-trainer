@@ -13,6 +13,7 @@ import {
 } from '../../../core/drill/drill'
 import { gameStatus, isPromotionMove, legalDests, turnColor } from '../../../core/game'
 import { DEFAULT_JUDGE, judgeMove } from '../../../core/judge/moveJudge'
+import { trapsAt } from '../../../core/openings/traps'
 import type { RepertoireNode } from '../../../core/repertoire/RepertoireTree'
 import { chooseUrgentReply } from '../../../core/scheduler/chooseReply'
 import type { StoredLine } from '../../../shared/ipc'
@@ -127,6 +128,7 @@ export function DrillView({
   // ←/→ step through the moves so far; the drill carries on from the live position.
   const browse = useMoveBrowser(sans, !pendingPromotion && !sparring)
   const picking = phase === 'bot' && choosing
+  const traps = useMemo(() => (picking ? trapsAt(sans) : []), [picking, sans])
   const browsing = browse.ply !== null
 
   // The bot's reply: the branch with the most urgent line. With "You choose" on, the
@@ -264,7 +266,10 @@ export function DrillView({
 
   const pick = (choice: ReplyPick): void => {
     if (choice.kind === 'book') playReply(choice.san)
-    else {
+    else if (choice.kind === 'trap') {
+      const { reply, name, note } = choice.trap
+      setSparring({ sans: [...sans, reply], coach: { replySan: reply, name, note } })
+    } else {
       setSparring({
         sans: [...sans, choice.reply.san],
         coach: { replySan: choice.reply.san, afterCp: choice.reply.evalCp }
@@ -372,6 +377,7 @@ export function DrillView({
               node={node}
               userColor={opening.color}
               urgentSan={urgentReply}
+              traps={traps}
               onPick={pick}
               onLetBotChoose={() => playReply(urgentReply)}
             />

@@ -56,8 +56,11 @@ const sideName = (c: Color): string => (c === 'white' ? 'White' : 'Black')
 /** A coached spar: it starts from a reply outside the book that the user chose. */
 export interface CoachStart {
   replySan: string
-  /** The eval right after the reply, from the user's side (centipawns). */
-  afterCp: number
+  /** The eval right after the reply, from the user's side (centipawns). Searched for at the start when missing. */
+  afterCp?: number
+  /** For a known trap: its name, and how to punish it. */
+  name?: string
+  note?: string
 }
 
 interface Props {
@@ -131,14 +134,36 @@ export function SparView(props: Props): React.JSX.Element {
     return () => controller.abort()
   }, [checking, lastUser, spar])
 
+  // The eval right after the reply, when the picker didn't have one (a trap).
+  const [measured, setMeasured] = useState<{ of: CoachStart; cp: number } | null>(null)
+  const afterCp =
+    coaching?.afterCp ?? (measured && measured.of === coaching ? measured.cp : undefined)
+  const startFen = spar.startFen
+  useEffect(() => {
+    if (!coaching || coaching.afterCp !== undefined) return
+    const controller = new AbortController()
+    const sign = userColor === 'white' ? 1 : -1
+    getEngine()
+      .analyze(startFen, { movetime: VERDICT_MS, signal: controller.signal })
+      .then((result) => {
+        if (!result.score) return
+        const cp = Math.max(-EVAL_CAP_CP, Math.min(EVAL_CAP_CP, scoreToCp(result.score)))
+        setMeasured({ of: coaching, cp: sign * cp })
+      })
+      .catch(() => {
+        // No verdict without the engine.
+      })
+    return () => controller.abort()
+  }, [coaching, startFen, userColor])
+
   // A coached spar ends with a verdict: did the user keep the edge the reply gave?
   const [verdict, setVerdict] = useState<{ of: SparState; verdict: Verdict } | null>(null)
   const verdictShown = coaching && verdict?.of === spar ? verdict.verdict : null
   useEffect(() => {
-    if (!coaching || spar.phase !== 'over' || spar.end?.kind === 'engine') return
+    if (afterCp === undefined || spar.phase !== 'over' || spar.end?.kind === 'engine') return
     const sign = spar.userColor === 'white' ? 1 : -1
     const settle = (whiteCp: number): void =>
-      setVerdict({ of: spar, verdict: coachVerdict(coaching.afterCp, sign * whiteCp) })
+      setVerdict({ of: spar, verdict: coachVerdict(afterCp, sign * whiteCp) })
     const finalFen = sparFen(spar)
     const status = gameStatus(new Chess(finalFen))
     if (status.kind === 'checkmate') {
@@ -161,7 +186,7 @@ export function SparView(props: Props): React.JSX.Element {
         // No verdict without the engine.
       })
     return () => controller.abort()
-  }, [coaching, spar])
+  }, [afterCp, spar])
 
   const inspected =
     (review.kind === 'done' && selected !== null
@@ -385,8 +410,9 @@ export function SparView(props: Props): React.JSX.Element {
             <p className="panel__lede">
               {coaching ? (
                 <>
-                  <span className="feedback__san">{coaching.replySan}</span> is outside your book.
-                  Punish it against a {botElo} bot.
+                  <span className="feedback__san">{coaching.replySan}</span>
+                  {coaching.name && ` (${coaching.name})`} is outside your book. Punish it against a{' '}
+                  {botElo} bot.
                 </>
               ) : (
                 `Sparring past the book against a ${botElo} bot.`
@@ -410,13 +436,19 @@ export function SparView(props: Props): React.JSX.Element {
             )}
           </p>
 
-          {coaching && verdictShown && (
+          {coaching?.note && (best !== null || phase === 'over') && (
+            <p className="trap-note">
+              <span className="trap-note__label">How to punish it.</span> {coaching.note}
+            </p>
+          )}
+
+          {coaching && afterCp !== undefined && verdictShown && (
             <p className={`verdict verdict--${verdictShown.kind}`} role="status">
               <span className="verdict__headline">
                 {verdictShown.kind === 'kept' ? 'You kept the edge' : 'The advantage slipped'} (
                 {formatPawns(verdictShown.finalCp)}).
               </span>{' '}
-              It was {formatPawns(coaching.afterCp)} right after{' '}
+              It was {formatPawns(afterCp)} right after{' '}
               <span className="feedback__san">{coaching.replySan}</span>.
             </p>
           )}
