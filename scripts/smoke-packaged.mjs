@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = join(root, 'dist')
 const TIMEOUT_MS = 90_000
+// How many of the app's last output lines a failure annotation carries, to show where it stopped.
+const TAIL_LINES = 40
 
 // An optional folder in dist/ to check, e.g. "mac" for the Intel build on an Apple silicon Mac.
 const only = process.argv[2]
@@ -22,13 +24,22 @@ const candidates = {
   linux: [join(dist, 'linux-unpacked', 'chess-opening-trainer')]
 }[process.platform]
 
-/** Fails the run. On GitHub Actions the reason also shows as an annotation on the run. */
+// The app's output, kept so a failure can show its last lines.
+const output = []
+
+/** Fails the run. On GitHub Actions the reason, with the app's last output lines, also shows
+ * as an annotation on the run, which can be read without access to the job log. */
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- plain JS
 function fail(message) {
   console.error(message)
   if (process.env.GITHUB_ACTIONS) {
     const title = `Smoke test (${only ?? process.platform})`
-    console.log(`::error title=${title}::${message.replace(/\r?\n/g, '%0A')}`)
+    const tail = output.join('').split(/\r?\n/).filter(Boolean).slice(-TAIL_LINES)
+    const text = tail.length
+      ? `${message}\n\nLast output from the app:\n${tail.join('\n')}`
+      : message
+    const escaped = text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')
+    console.log(`::error title=${title}::${escaped}`)
   }
   process.exit(1)
 }
@@ -44,8 +55,19 @@ const args = process.platform === 'linux' ? ['--no-sandbox'] : []
 console.log(`Launching ${exe}`)
 const child = spawn(exe, args, {
   env: { ...process.env, SMOKE_TEST: '1', SMOKE_REPORT_PATH: reportPath },
-  stdio: 'inherit'
+  stdio: ['ignore', 'pipe', 'pipe']
 })
+// Shown live as before, and kept for the failure annotation.
+for (const [from, to] of [
+  [child.stdout, process.stdout],
+  [child.stderr, process.stderr]
+]) {
+  from.setEncoding('utf8')
+  from.on('data', (chunk) => {
+    to.write(chunk)
+    output.push(chunk)
+  })
+}
 
 child.on('error', (e) => fail(`Couldn't start ${exe}: ${e.message}`))
 

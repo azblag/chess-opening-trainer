@@ -46,7 +46,10 @@ test('←/→, Home and End step through the moves without changing the game', a
 test('free play browses too, and the arrows leave sliders alone', async ({ page }) => {
   await page.getByRole('button', { name: 'Free play' }).click()
   await clickMove(page, 'e2e4')
+  await expect.poll(() => playedMoves(page)).toEqual(['e4'])
   await clickMove(page, 'e7e5')
+  // The move must be in the list first, or ← steps back from e4 instead.
+  await expect.poll(() => playedMoves(page)).toEqual(['e4', 'e5'])
   await page.keyboard.press('ArrowLeft')
   await expect(page.locator('.moves__san--latest')).toHaveText('e4')
   await page.keyboard.press('End')
