@@ -1,7 +1,7 @@
 // Settings stored as key/value rows. Missing or unreadable values fall back to defaults.
 
 import type Database from 'better-sqlite3'
-import { DEFAULT_SETTINGS, settingError, type Settings } from '../../shared/settings'
+import { DEFAULT_SETTINGS, parseSetting, settingError, type Settings } from '../../shared/settings'
 
 const KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]
 
@@ -9,15 +9,13 @@ export function getSettings(db: Database.Database): Settings {
   const rows = db
     .prepare<[], { key: string; value: string }>('SELECT key, value FROM settings')
     .all()
-  const settings: Settings = { ...DEFAULT_SETTINGS }
+  const settings: Record<string, unknown> = { ...DEFAULT_SETTINGS }
   for (const { key, value } of rows) {
     if (!(KEYS as string[]).includes(key)) continue
-    const parsed = Number(value)
-    if (settingError(key as keyof Settings, parsed) === null) {
-      settings[key as keyof Settings] = parsed
-    }
+    const parsed = parseSetting(key as keyof Settings, value)
+    if (parsed !== undefined) settings[key] = parsed
   }
-  return settings
+  return settings as unknown as Settings
 }
 
 /** Saves the given settings, all or nothing. Throws on an unknown key or a bad value. */

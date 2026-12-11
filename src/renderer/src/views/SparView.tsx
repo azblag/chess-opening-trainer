@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { AbortedError } from '../../../core/engine/EngineService'
-import type { Classification } from '../../../core/review/reviewClassifier'
+import {
+  MARK_GLYPH,
+  reviewGame,
+  type Classification,
+  type ReviewedMove
+} from '../../../core/review/reviewClassifier'
 import { gameStatus, isPromotionMove, legalDests, turnColor, type Color } from '../../../core/game'
 import {
   canUndoSpar,
@@ -13,12 +18,14 @@ import {
   startSpar,
   undoSpar,
   type SparEnd,
+  type SparMove,
   type SparState
 } from '../../../core/spar/spar'
 import { Board, type BoardArrow } from '../board/Board'
 import { PromotionPicker } from '../board/PromotionPicker'
 import type { PromotionPiece } from '../board/useChessGame'
 import { getEngine } from '../engine/engine'
+import { useEngineState } from '../engine/useEngine'
 import { useEvalPanel } from '../engine/useEvalPanel'
 import { useMoveBrowser } from '../board/useMoveBrowser'
 import { useUndoKey } from '../board/useUndoKey'
@@ -32,6 +39,8 @@ const BOT_MOVETIME_MS = 400
 const BOT_MIN_DELAY_MS = 550
 /** How long a "Show best move" search runs, at full strength. */
 const BEST_MOVE_MS = 600
+/** Each of the two searches that check the user's last move ("Show my best move"). */
+const COACH_MS = 300
 
 const NO_MOVES = new Map<string, string[]>()
 const NO_ARROWS: BoardArrow[] = []
@@ -46,6 +55,8 @@ interface Props {
   userColor: Color
   userMoves: number
   botElo: number
+  /** After each costly move, offer the better one (the "Show my best move" setting). */
+  showBestMove: boolean
   title: string
   modeSwitch: React.ReactNode
   /** Back to drilling the opening. */
@@ -54,7 +65,9 @@ interface Props {
 
 /** Play on from the end of a book line against the engine at the chosen strength. */
 export function SparView(props: Props): React.JSX.Element {
-  const { bookSans, bookNotes, userColor, userMoves, botElo, title, modeSwitch, onExit } = props
+  const { bookSans, bookNotes, userColor, userMoves, botElo, showBestMove, title, modeSwitch } =
+    props
+  const { onExit } = props
   const [spar, setSpar] = useState<SparState>(() => startSpar(bookSans, userColor, userMoves))
   const [pendingPromotion, setPendingPromotion] = useState<{ from: string; to: string } | null>(
     null
@@ -70,10 +83,43 @@ export function SparView(props: Props): React.JSX.Element {
   const [selected, setSelected] = useState<number | null>(null)
 
   const review = useGameReview(spar, botElo, gameKey)
+  const engineDown = useEngineState() === 'down'
+
+  // "Show my best move": each user move is checked once the bot has its turn.
+  const lastUser = useMemo(() => spar.moves.findLast((m) => m.by === 'user'), [spar.moves])
+  const [coach, setCoach] = useState<{ of: SparMove; move: ReviewedMove } | null>(null)
+  const coached = showBestMove && lastUser && coach?.of === lastUser ? coach.move : null
+  const checking = showBestMove && !!lastUser && !coached && !engineDown
+  // The checked move's position, shown on the board on request.
+  const [peek, setPeek] = useState<ReviewedMove | null>(null)
+
+  useEffect(() => {
+    if (!checking || !lastUser) return
+    const controller = new AbortController()
+    const index = spar.moves.indexOf(lastUser)
+    reviewGame(
+      {
+        startFen: index > 0 ? spar.moves[index - 1].fen : spar.startFen,
+        firstPly: spar.bookSans.length + index,
+        userColor: spar.userColor,
+        moves: [lastUser]
+      },
+      getEngine(),
+      { movetime: COACH_MS, signal: controller.signal }
+    )
+      .then(([move]) => {
+        if (!controller.signal.aborted) setCoach({ of: lastUser, move: { ...move, index } })
+      })
+      .catch(() => {
+        // No verdict for this move.
+      })
+    return () => controller.abort()
+  }, [checking, lastUser, spar])
+
   const inspected =
-    review.kind === 'done' && selected !== null
+    (review.kind === 'done' && selected !== null
       ? review.moves.find((m) => m.index === selected)
-      : undefined
+      : undefined) ?? (peek && peek === coached ? peek : undefined)
 
   const fen = sparFen(spar)
   // The board shows the game, or the position of a reviewed move.
@@ -82,8 +128,8 @@ export function SparView(props: Props): React.JSX.Element {
   const chess = useMemo(() => new Chess(boardFen), [boardFen])
   const status = useMemo(() => gameStatus(chess), [chess])
   const dests = useMemo(
-    () => (phase === 'user' && !pendingPromotion ? legalDests(chess) : NO_MOVES),
-    [chess, phase, pendingPromotion]
+    () => (phase === 'user' && !pendingPromotion && !inspected ? legalDests(chess) : NO_MOVES),
+    [chess, phase, pendingPromotion, inspected]
   )
   const lastUci = spar.moves.at(-1)?.uci
   const lastMove = useMemo(() => {
@@ -119,7 +165,10 @@ export function SparView(props: Props): React.JSX.Element {
   useEffect(() => {
     if (!inspected) return
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') setSelected(null)
+      if (e.key === 'Escape') {
+        setSelected(null)
+        setPeek(null)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -174,6 +223,7 @@ export function SparView(props: Props): React.JSX.Element {
       const next = playSparUserMove(spar, move)
       setSpar(next)
       setBest(null)
+      setPeek(null)
       if (next === spar) setSyncKey((n) => n + 1)
     },
     [spar]
@@ -207,6 +257,7 @@ export function SparView(props: Props): React.JSX.Element {
   // Takes back the last move pair; after the end it reopens the game.
   const undo = useCallback(() => {
     setPendingPromotion(null)
+    setPeek(null)
     setBest(null)
     setSelected(null)
     setSpar(undoSpar)
@@ -220,6 +271,7 @@ export function SparView(props: Props): React.JSX.Element {
 
   const again = (): void => {
     setPendingPromotion(null)
+    setPeek(null)
     setBest(null)
     setSelected(null)
     setGameKey((k) => k + 1)
@@ -232,7 +284,7 @@ export function SparView(props: Props): React.JSX.Element {
     status,
     userColor,
     false,
-    phase === 'bot' || best === 'searching' || review.kind === 'running'
+    phase === 'bot' || best === 'searching' || review.kind === 'running' || checking
   )
   const opponent: Color = userColor === 'white' ? 'black' : 'white'
 
@@ -302,7 +354,26 @@ export function SparView(props: Props): React.JSX.Element {
             )}
           </p>
 
-          <ReviewPanel review={review} selected={selected} onSelect={setSelected} />
+          {coached?.kind && coached.bestSan && (
+            <Coach
+              move={coached}
+              kind={coached.kind}
+              shown={inspected === coached}
+              onShow={() => {
+                setSelected(null)
+                setPeek(inspected === coached ? null : coached)
+              }}
+            />
+          )}
+
+          <ReviewPanel
+            review={review}
+            selected={selected}
+            onSelect={(index) => {
+              setPeek(null)
+              setSelected(index)
+            }}
+          />
 
           {evalPanel.readout}
 
@@ -350,6 +421,34 @@ export function SparView(props: Props): React.JSX.Element {
         </>
       }
     />
+  )
+}
+
+/** "Show my best move" in a spar: the last move cost something, and here's the better one. */
+function Coach({
+  move,
+  kind,
+  shown,
+  onShow
+}: {
+  move: ReviewedMove
+  kind: Classification
+  shown: boolean
+  onShow(): void
+}): React.JSX.Element {
+  const pawns = (move.lossCp / 100).toFixed(2)
+  return (
+    <p className="coach" aria-live="polite">
+      <span className="feedback__san">
+        {move.san}
+        {MARK_GLYPH[kind]}
+      </span>{' '}
+      lost {pawns} {pawns === '1.00' ? 'pawn' : 'pawns'}. Better was{' '}
+      <span className="feedback__san">{move.bestSan}</span>.{' '}
+      <button className="coach__show" aria-pressed={shown} onClick={onShow}>
+        {shown ? 'Back to the game' : 'Show me'}
+      </button>
+    </p>
   )
 }
 

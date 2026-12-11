@@ -1,34 +1,8 @@
-import { Chess, type Move } from 'chess.js'
-import type { Page } from '@playwright/test'
 import type { AppApi } from '../src/shared/ipc'
 import { buildOpeningTree, curatedOpenings } from '../src/core/openings'
-import { clickMove, expect, playedMoves, playToEnd, test, openDrill } from './fixtures'
+import { expect, hangAPiece, playToEnd, test, openDrill } from './fixtures'
 
 const italian = buildOpeningTree(curatedOpenings[0])
-const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
-
-/**
- * Plays White's worst-looking move: a quiet move that puts the biggest piece where a
- * cheaper black piece can take it. Any engine flags that as a blunder.
- */
-async function hangAPiece(page: Page): Promise<void> {
-  const sans = await playedMoves(page)
-  const chess = new Chess()
-  for (const san of sans) chess.move(san)
-  const loss = (move: Move): number => {
-    chess.move(move)
-    const takers = chess
-      .moves({ verbose: true })
-      .filter((m) => m.to === move.to && m.captured && VALUE[m.piece] < VALUE[move.piece])
-    chess.undo()
-    return takers.length ? VALUE[move.piece] : 0
-  }
-  const quiet = chess.moves({ verbose: true }).filter((m) => !m.captured && !m.promotion)
-  const pick = quiet.reduce((a, b) => (loss(b) > loss(a) ? b : a))
-  expect(loss(pick), 'a piece to hang').toBeGreaterThanOrEqual(3)
-  await clickMove(page, pick.from + pick.to, 'white')
-  await expect.poll(() => playedMoves(page)).toHaveLength(sans.length + 1)
-}
 
 test('the review lists the classified moves after a spar', async ({ page, pageErrors }) => {
   await page.evaluate(() =>

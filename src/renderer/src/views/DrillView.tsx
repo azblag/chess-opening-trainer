@@ -17,7 +17,7 @@ import type { RepertoireNode } from '../../../core/repertoire/RepertoireTree'
 import { chooseUrgentReply } from '../../../core/scheduler/chooseReply'
 import type { StoredLine } from '../../../shared/ipc'
 import { DEFAULT_SETTINGS, SETTING_RANGES, type Settings } from '../../../shared/settings'
-import { Board } from '../board/Board'
+import { Board, type BoardArrow } from '../board/Board'
 import { PromotionPicker } from '../board/PromotionPicker'
 import type { PromotionPiece } from '../board/useChessGame'
 import { getEngine } from '../engine/engine'
@@ -32,9 +32,17 @@ import { TrainerLayout } from './TrainerLayout'
 
 /** Long enough to see the user's move land before the bot answers. */
 const BOT_REPLY_MS = 550
+/** The search for the engine's own choice after a wrong move ("Show my best move"). */
+const BEST_MOVE_MS = 300
 
 const NO_MOVES = new Map<string, string[]>()
-const NO_ARROWS: never[] = []
+const NO_ARROWS: BoardArrow[] = []
+
+const arrowOf = (uci: string, brush: BoardArrow['brush']): BoardArrow => ({
+  from: uci.slice(0, 2),
+  to: uci.slice(2, 4),
+  brush
+})
 
 const sideName = (c: 'white' | 'black'): string => (c === 'white' ? 'White' : 'Black')
 
@@ -93,10 +101,26 @@ export function DrillView({
     ? ([node.uci.slice(0, 2), node.uci.slice(2, 4)] as [string, string])
     : undefined
   const notes = useMemo(() => tree.path(node).map((n) => n.annotation), [tree, node])
-  const arrows = useMemo(
-    () => drill.hint.map((n) => ({ from: n.uci!.slice(0, 2), to: n.uci!.slice(2, 4) })),
-    [drill.hint]
+  // "Show my best move": after a wrong move, the book move(s) and the engine's choice.
+  const revealing = settings.showBestMove && drill.feedback?.kind === 'wrong'
+  const [engineBest, setEngineBest] = useState<{ of: DrillState; uci: string; san: string } | null>(
+    null
   )
+  const engineChoice = revealing && engineBest?.of === drill ? engineBest : null
+  const reveal = useMemo(() => {
+    if (!revealing) return null
+    const book = node.children
+    const differs = engineChoice && !book.some((n) => n.uci === engineChoice.uci)
+    return { book, engine: differs ? engineChoice : null }
+  }, [revealing, node, engineChoice])
+  const arrows = useMemo((): BoardArrow[] => {
+    if (drill.hint.length > 0) return drill.hint.map((n) => arrowOf(n.uci!, 'hint'))
+    if (!reveal) return NO_ARROWS
+    return [
+      ...reveal.book.map((n) => arrowOf(n.uci!, 'hint')),
+      ...(reveal.engine ? [arrowOf(reveal.engine.uci, 'engine')] : [])
+    ]
+  }, [drill.hint, reveal])
   const sans = useMemo(() => drillMoves(tree, drill), [tree, drill])
   // ←/→ step through the moves so far; the drill carries on from the live position.
   const browse = useMoveBrowser(sans, !pendingPromotion && !sparring)
@@ -130,6 +154,35 @@ export function DrillView({
       cancelled = true
     }
   }, [phase, drill, thresholdPawns])
+
+  // The engine's own choice in the position, to show beside the book move.
+  const engineDown = useEngineState() === 'down'
+  const searchingBest = revealing && !engineChoice && !engineDown
+  useEffect(() => {
+    if (!searchingBest) return
+    const controller = new AbortController()
+    const searched = drill
+    getEngine()
+      .analyze(searched.node.fen, { movetime: BEST_MOVE_MS, signal: controller.signal })
+      .then((result) => {
+        const uci = result.bestmove
+        if (!uci) return
+        try {
+          const san = new Chess(searched.node.fen).move({
+            from: uci.slice(0, 2),
+            to: uci.slice(2, 4),
+            promotion: uci[4]
+          }).san
+          setEngineBest({ of: searched, uci, san })
+        } catch {
+          // An illegal answer: show the book move alone.
+        }
+      })
+      .catch(() => {
+        // No engine: the book move alone.
+      })
+    return () => controller.abort()
+  }, [searchingBest, drill])
 
   // When a line ends, save the result and reschedule the line.
   useEffect(() => {
@@ -201,7 +254,7 @@ export function DrillView({
     status,
     opening.color,
     false,
-    phase === 'judging' || sparring
+    phase === 'judging' || sparring || searchingBest
   )
   const opponent = opening.color === 'white' ? 'black' : 'white'
 
@@ -213,6 +266,7 @@ export function DrillView({
         userColor={opening.color}
         userMoves={settings.sparMoves}
         botElo={settings.botElo}
+        showBestMove={settings.showBestMove}
         title={opening.name}
         modeSwitch={modeSwitch}
         onExit={restart}
@@ -264,7 +318,17 @@ export function DrillView({
             {statusLine}
           </p>
 
-          <Feedback drill={drill} saved={saved} opponent={sideName(opponent)} />
+          <Feedback
+            drill={drill}
+            saved={saved}
+            opponent={sideName(opponent)}
+            reveal={
+              reveal && {
+                book: reveal.book.map((n) => n.san ?? ''),
+                engine: reveal.engine?.san ?? null
+              }
+            }
+          />
 
           {phase === 'done' && status.kind !== 'checkmate' && status.kind !== 'draw' && (
             <SparPrompt
@@ -336,11 +400,14 @@ function lossText(lossCp: number): string {
 function Feedback({
   drill,
   saved,
-  opponent
+  opponent,
+  reveal
 }: {
   drill: DrillState
   saved: SaveState
   opponent: string
+  /** With "Show my best move" on: the book move(s), and the engine's if it differs. */
+  reveal: { book: string[]; engine: string | null } | null
 }): React.JSX.Element {
   const { feedback, phase, mistakes } = drill
   let content: React.ReactNode = null
@@ -389,6 +456,17 @@ function Feedback({
             )}
           </>
         )}{' '}
+        {reveal && (
+          <>
+            {reveal.book.length === 1 ? 'Your book move is ' : 'Your book moves are '}
+            <MoveNames sans={reveal.book} />.{' '}
+            {reveal.engine && (
+              <>
+                The engine prefers <span className="feedback__san">{reveal.engine}</span>.{' '}
+              </>
+            )}
+          </>
+        )}
         Try again.
       </>
     )

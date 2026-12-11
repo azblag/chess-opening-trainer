@@ -173,7 +173,7 @@ function SettingsPanel(): React.JSX.Element {
     }
   }, [save])
 
-  const change = (key: keyof Settings, value: number): void => {
+  const change = <K extends keyof Settings>(key: K, value: Settings[K]): void => {
     setSettings((s) => (s ? { ...s, [key]: value } : s))
     pending.current = { ...pending.current, [key]: value }
     // Sliders fire on every step; save once they settle.
@@ -212,6 +212,13 @@ function SettingsPanel(): React.JSX.Element {
             range={SETTING_RANGES.botElo}
             current={settings.botElo}
             onChange={(v) => change('botElo', v)}
+          />
+          <Switch
+            id="setting-show-best"
+            label="Show my best move"
+            hint="After a wrong move in a drill, or a costly one in a spar, show the move you should have played."
+            checked={settings.showBestMove}
+            onChange={(v) => change('showBestMove', v)}
           />
         </>
       )}
@@ -259,6 +266,40 @@ function Setting({
         aria-describedby={`${id}-hint`}
         onChange={(e) => onChange(Number(e.target.value))}
       />
+      <p id={`${id}-hint`} className="setting__hint">
+        {hint}
+      </p>
+    </div>
+  )
+}
+
+function Switch({
+  id,
+  label,
+  hint,
+  checked,
+  onChange
+}: {
+  id: string
+  label: string
+  hint: string
+  checked: boolean
+  onChange(value: boolean): void
+}): React.JSX.Element {
+  return (
+    <div className="setting">
+      <label className="setting__label setting__label--switch" htmlFor={id}>
+        {label}
+        <input
+          id={id}
+          type="checkbox"
+          role="switch"
+          className="switch"
+          checked={checked}
+          aria-describedby={`${id}-hint`}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+      </label>
       <p id={`${id}-hint`} className="setting__hint">
         {hint}
       </p>

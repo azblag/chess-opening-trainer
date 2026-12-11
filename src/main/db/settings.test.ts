@@ -33,7 +33,16 @@ describe('settings', () => {
     expect(getSettings(db)).toEqual(DEFAULT_SETTINGS)
   })
 
+  it('keeps on/off settings', () => {
+    expect(updateSettings(db, { showBestMove: true }).showBestMove).toBe(true)
+    expect(getSettings(db).showBestMove).toBe(true)
+    expect(() => updateSettings(db, { showBestMove: 1 } as never)).toThrow(/true or false/)
+    expect(() => updateSettings(db, { botElo: true } as never)).toThrow(/must be a number/)
+  })
+
   it('ignores a corrupted stored value', () => {
+    db.prepare("INSERT INTO settings (key, value) VALUES ('showBestMove', 'yes')").run()
+    expect(getSettings(db).showBestMove).toBe(false)
     db.prepare("INSERT INTO settings (key, value) VALUES ('sparMoves', 'lots')").run()
     expect(getSettings(db).sparMoves).toBe(DEFAULT_SETTINGS.sparMoves)
   })

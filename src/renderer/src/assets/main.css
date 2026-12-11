@@ -276,6 +276,31 @@ button {
   color: var(--paper);
 }
 
+/* "Show my best move" in a spar: a margin note in the alert color's rule. */
+.coach {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--alert);
+  color: var(--muted);
+  animation: appear 200ms ease-out;
+}
+
+.coach__show {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--brass);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--brass) 40%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.coach__show:hover {
+  text-decoration-color: var(--brass);
+}
+
 /* ---- Engine readout ---- */
 
 .engine {
@@ -1274,6 +1299,57 @@ button.moves__san:hover:not(.moves__san--latest) {
 .setting input[type='range'] {
   width: 100%;
   accent-color: var(--brass);
+}
+
+.setting__label--switch {
+  align-items: center;
+  cursor: pointer;
+}
+
+/* An on/off switch: a track with a knob that slides to the right, in brass, when on. */
+.switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 18px;
+  margin: 0;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  background: var(--ground);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition:
+    transform 150ms ease,
+    background-color 150ms ease;
+}
+
+.switch:checked {
+  border-color: var(--brass);
+  background: color-mix(in srgb, var(--brass) 25%, var(--ground));
+}
+
+.switch:checked::after {
+  transform: translateX(16px);
+  background: var(--brass);
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
 }
 
 .setting__hint {

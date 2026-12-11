@@ -26,7 +26,8 @@ export interface BoardProps {
 export interface BoardArrow {
   from: string
   to: string
-  brush?: 'hint' | 'played'
+  /** Brass for the book move (the default), red for a move played, paper for the engine's. */
+  brush?: 'hint' | 'played' | 'engine'
 }
 
 const prefersReducedMotion = (): boolean =>
@@ -68,6 +69,13 @@ export function Board(props: BoardProps): React.JSX.Element {
       key: 'played',
       color: '#d6604a',
       opacity: 0.8,
+      lineWidth: 9
+    }
+    // A paper-white arrow for the engine's choice when it differs from the book.
+    api.state.drawable.brushes.engine = {
+      key: 'engine',
+      color: '#e7e3d4',
+      opacity: 0.7,
       lineWidth: 9
     }
     apiRef.current = api
