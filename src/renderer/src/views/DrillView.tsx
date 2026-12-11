@@ -26,8 +26,9 @@ import { useEvalPanel } from '../engine/useEvalPanel'
 import { useMoveBrowser } from '../board/useMoveBrowser'
 import { useUndoKey } from '../board/useUndoKey'
 import { MoveList } from '../panel/MoveList'
+import { ReplyPicker, type ReplyPick } from '../panel/ReplyPicker'
 import type { LoadedRepertoire } from '../repertoire/useRepertoire'
-import { SparView } from './SparView'
+import { SparView, type CoachStart } from './SparView'
 import { TrainerLayout } from './TrainerLayout'
 
 /** Long enough to see the user's move land before the bot answers. */
@@ -78,8 +79,9 @@ export function DrillView({
   const [syncKey, setSyncKey] = useState(0)
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const thresholdPawns = settings.offBookThresholdPawns
-  // Set while sparring past the end of the line.
-  const [sparring, setSparring] = useState(false)
+  // Set while sparring: past the end of the line, or (coached) after a reply outside it.
+  const [sparring, setSparring] = useState<{ sans: string[]; coach?: CoachStart } | null>(null)
+  const choosing = settings.chooseReplies
 
   useEffect(() => {
     window.api
@@ -124,18 +126,30 @@ export function DrillView({
   const sans = useMemo(() => drillMoves(tree, drill), [tree, drill])
   // ←/→ step through the moves so far; the drill carries on from the live position.
   const browse = useMoveBrowser(sans, !pendingPromotion && !sparring)
+  const picking = phase === 'bot' && choosing
   const browsing = browse.ply !== null
 
-  // The bot answers after a short pause, steering toward the most urgent line.
+  // The bot's reply: the branch with the most urgent line. With "You choose" on, the
+  // user picks instead (the urgent one is marked).
+  const urgentReply = useMemo(
+    () => (phase === 'bot' ? chooseUrgentReply(node, (leaf) => lines.get(leaf), new Date()) : ''),
+    [phase, node, lines]
+  )
+  const playReply = useCallback(
+    (san: string) => setDrill((d) => (d.node === node ? playBotMove(tree, d, san) : d)),
+    [node, tree]
+  )
+
+  // Without "You choose", the bot answers after a short pause.
   useEffect(() => {
-    if (phase !== 'bot') return
-    const reply = chooseUrgentReply(node, (leaf) => lines.get(leaf), new Date())
+    if (phase !== 'bot' || choosing) return
+    const reply = urgentReply
     const timer = setTimeout(
       () => setDrill((d) => (d.node === node ? playBotMove(tree, d, reply) : d)),
       BOT_REPLY_MS
     )
     return () => clearTimeout(timer)
-  }, [phase, node, tree, lines])
+  }, [phase, node, tree, choosing, urgentReply])
 
   // An off-book move: let the engine judge it. With the engine down, the judge
   // answers at once with "unjudged", which counts as a plain wrong move.
@@ -236,15 +250,26 @@ export function DrillView({
     scored.current = false
     setPendingPromotion(null)
     setSaved({ kind: 'idle' })
-    setSparring(false)
+    setSparring(null)
     setDrill(startDrill(tree))
   }
 
-  const setBotElo = (botElo: number): void => {
-    setSettings((s) => ({ ...s, botElo }))
-    window.api.updateSettings({ botElo }).catch(() => {
+  const saveSetting = (changes: Partial<Settings>): void => {
+    setSettings((s) => ({ ...s, ...changes }))
+    window.api.updateSettings(changes).catch(() => {
       // Kept for this session only.
     })
+  }
+  const setBotElo = (botElo: number): void => saveSetting({ botElo })
+
+  const pick = (choice: ReplyPick): void => {
+    if (choice.kind === 'book') playReply(choice.san)
+    else {
+      setSparring({
+        sans: [...sans, choice.reply.san],
+        coach: { replySan: choice.reply.san, afterCp: choice.reply.evalCp }
+      })
+    }
   }
 
   // The live eval pauses while a move is judged, so the judge isn't queued behind it,
@@ -254,14 +279,15 @@ export function DrillView({
     status,
     opening.color,
     false,
-    phase === 'judging' || sparring || searchingBest
+    phase === 'judging' || !!sparring || searchingBest || picking
   )
   const opponent = opening.color === 'white' ? 'black' : 'white'
 
   if (sparring) {
     return (
       <SparView
-        bookSans={sans}
+        bookSans={sparring.sans}
+        coach={sparring.coach}
         bookNotes={notes}
         userColor={opening.color}
         userMoves={settings.sparMoves}
@@ -279,7 +305,9 @@ export function DrillView({
       ? 'Line complete'
       : phase === 'user' || phase === 'judging'
         ? `Your move as ${sideName(opening.color)}`
-        : `${sideName(opponent)} is replying`
+        : picking
+          ? `Choose ${sideName(opponent)}’s reply`
+          : `${sideName(opponent)} is replying`
 
   return (
     <TrainerLayout
@@ -335,9 +363,30 @@ export function DrillView({
               moves={settings.sparMoves}
               botElo={settings.botElo}
               onEloChange={setBotElo}
-              onStart={() => setSparring(true)}
+              onStart={() => setSparring({ sans })}
             />
           )}
+
+          {picking && !browsing && (
+            <ReplyPicker
+              node={node}
+              userColor={opening.color}
+              urgentSan={urgentReply}
+              onPick={pick}
+              onLetBotChoose={() => playReply(urgentReply)}
+            />
+          )}
+
+          <label className="choose-switch">
+            <input
+              type="checkbox"
+              role="switch"
+              className="switch"
+              checked={choosing}
+              onChange={(e) => saveSetting({ chooseReplies: e.target.checked })}
+            />
+            You choose {sideName(opponent)}’s replies
+          </label>
 
           {evalPanel.readout}
 

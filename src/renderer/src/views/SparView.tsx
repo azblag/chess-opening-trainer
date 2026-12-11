@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
+import { coachVerdict, formatPawns, type Verdict } from '../../../core/coach/verdict'
 import { AbortedError } from '../../../core/engine/EngineService'
+import { scoreToCp } from '../../../core/judge/moveJudge'
 import {
+  EVAL_CAP_CP,
   MARK_GLYPH,
   reviewGame,
   type Classification,
@@ -42,10 +45,20 @@ const BEST_MOVE_MS = 600
 /** Each of the two searches that check the user's last move ("Show my best move"). */
 const COACH_MS = 300
 
+/** The search of the final position for a coached spar's verdict. */
+const VERDICT_MS = 400
+
 const NO_MOVES = new Map<string, string[]>()
 const NO_ARROWS: BoardArrow[] = []
 
 const sideName = (c: Color): string => (c === 'white' ? 'White' : 'Black')
+
+/** A coached spar: it starts from a reply outside the book that the user chose. */
+export interface CoachStart {
+  replySan: string
+  /** The eval right after the reply, from the user's side (centipawns). */
+  afterCp: number
+}
 
 interface Props {
   /** The finished book line, from the start position. */
@@ -55,6 +68,8 @@ interface Props {
   userColor: Color
   userMoves: number
   botElo: number
+  /** Set for a coached spar. */
+  coach?: CoachStart
   /** After each costly move, offer the better one (the "Show my best move" setting). */
   showBestMove: boolean
   title: string
@@ -67,7 +82,7 @@ interface Props {
 export function SparView(props: Props): React.JSX.Element {
   const { bookSans, bookNotes, userColor, userMoves, botElo, showBestMove, title, modeSwitch } =
     props
-  const { onExit } = props
+  const { onExit, coach: coaching } = props
   const [spar, setSpar] = useState<SparState>(() => startSpar(bookSans, userColor, userMoves))
   const [pendingPromotion, setPendingPromotion] = useState<{ from: string; to: string } | null>(
     null
@@ -115,6 +130,38 @@ export function SparView(props: Props): React.JSX.Element {
       })
     return () => controller.abort()
   }, [checking, lastUser, spar])
+
+  // A coached spar ends with a verdict: did the user keep the edge the reply gave?
+  const [verdict, setVerdict] = useState<{ of: SparState; verdict: Verdict } | null>(null)
+  const verdictShown = coaching && verdict?.of === spar ? verdict.verdict : null
+  useEffect(() => {
+    if (!coaching || spar.phase !== 'over' || spar.end?.kind === 'engine') return
+    const sign = spar.userColor === 'white' ? 1 : -1
+    const settle = (whiteCp: number): void =>
+      setVerdict({ of: spar, verdict: coachVerdict(coaching.afterCp, sign * whiteCp) })
+    const finalFen = sparFen(spar)
+    const status = gameStatus(new Chess(finalFen))
+    if (status.kind === 'checkmate') {
+      settle(status.winner === 'white' ? EVAL_CAP_CP : -EVAL_CAP_CP)
+      return
+    }
+    if (status.kind === 'draw') {
+      settle(0)
+      return
+    }
+    const controller = new AbortController()
+    getEngine()
+      .analyze(finalFen, { movetime: VERDICT_MS, signal: controller.signal })
+      .then((result) => {
+        if (!result.score) return
+        const cp = scoreToCp(result.score)
+        settle(Math.max(-EVAL_CAP_CP, Math.min(EVAL_CAP_CP, cp)))
+      })
+      .catch(() => {
+        // No verdict without the engine.
+      })
+    return () => controller.abort()
+  }, [coaching, spar])
 
   const inspected =
     (review.kind === 'done' && selected !== null
@@ -335,7 +382,16 @@ export function SparView(props: Props): React.JSX.Element {
           {modeSwitch}
           <header className="panel__header">
             <h1 className="panel__title">{title}</h1>
-            <p className="panel__lede">Sparring past the book against a {botElo} bot.</p>
+            <p className="panel__lede">
+              {coaching ? (
+                <>
+                  <span className="feedback__san">{coaching.replySan}</span> is outside your book.
+                  Punish it against a {botElo} bot.
+                </>
+              ) : (
+                `Sparring past the book against a ${botElo} bot.`
+              )}
+            </p>
           </header>
 
           <p className={phase === 'over' ? 'panel__status panel__status--final' : 'panel__status'}>
@@ -353,6 +409,17 @@ export function SparView(props: Props): React.JSX.Element {
               </span>
             )}
           </p>
+
+          {coaching && verdictShown && (
+            <p className={`verdict verdict--${verdictShown.kind}`} role="status">
+              <span className="verdict__headline">
+                {verdictShown.kind === 'kept' ? 'You kept the edge' : 'The advantage slipped'} (
+                {formatPawns(verdictShown.finalCp)}).
+              </span>{' '}
+              It was {formatPawns(coaching.afterCp)} right after{' '}
+              <span className="feedback__san">{coaching.replySan}</span>.
+            </p>
+          )}
 
           {coached?.kind && coached.bestSan && (
             <Coach
@@ -412,7 +479,11 @@ export function SparView(props: Props): React.JSX.Element {
                   onClick={() => setBest('searching')}
                   disabled={phase !== 'user' || best === 'searching'}
                 >
-                  {best === 'searching' ? 'Thinking…' : 'Show best move'}
+                  {best === 'searching'
+                    ? 'Thinking…'
+                    : coaching
+                      ? 'Show me how to punish it'
+                      : 'Show best move'}
                 </button>
                 <button onClick={() => setSpar((s) => endSpar(s, 'ended'))}>End spar</button>
               </>

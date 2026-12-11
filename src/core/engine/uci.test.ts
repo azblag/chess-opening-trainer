@@ -22,6 +22,15 @@ describe('parseInfo', () => {
     })
   })
 
+  it('numbers the lines of a multi-line search after the first', () => {
+    expect(parseInfo('info depth 9 multipv 3 score cp -12 pv b8c6', 'w')).toEqual({
+      depth: 9,
+      score: { kind: 'cp', value: -12 },
+      pv: ['b8c6'],
+      multipv: 3
+    })
+  })
+
   it('skips lines without an exact score', () => {
     expect(parseInfo('info string NNUE evaluation using nn-1.nnue', 'w')).toBeNull()
     expect(parseInfo('info depth 10 currmove e2e4 currmovenumber 1', 'w')).toBeNull()

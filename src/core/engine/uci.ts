@@ -8,6 +8,8 @@ export interface SearchInfo {
   score: Score
   /** Principal variation as UCI moves (e2e4, e7e8q). */
   pv: string[]
+  /** Which line of a multi-line search this is (2, 3, …); missing for the first. */
+  multipv?: number
 }
 
 export type Side = 'w' | 'b'
@@ -28,11 +30,13 @@ export function parseInfo(line: string, side: Side): SearchInfo | null {
   let depth: number | undefined
   let score: Score | undefined
   let pv: string[] = []
+  let multipv = 1
 
   for (let i = 1; i < tokens.length; i++) {
     const token = tokens[i]
     if (token === 'string') return null
     if (token === 'depth') depth = Number(tokens[++i])
+    else if (token === 'multipv') multipv = Number(tokens[++i])
     else if (token === 'score') {
       const kind = tokens[++i]
       const value = Number(tokens[++i])
@@ -49,7 +53,7 @@ export function parseInfo(line: string, side: Side): SearchInfo | null {
   }
 
   if (depth === undefined || !Number.isFinite(depth) || !score) return null
-  return { depth, score, pv }
+  return { depth, score, pv, ...(multipv > 1 ? { multipv } : {}) }
 }
 
 /** Parses `bestmove e2e4 ponder e7e5`. `(none)` (no legal moves) becomes null. */

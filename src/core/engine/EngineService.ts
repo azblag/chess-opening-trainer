@@ -24,9 +24,11 @@ export interface AnalyzeOptions {
   depth?: number
   /** Play at this strength (bot moves). Omit for full-strength analysis. */
   elo?: number
+  /** Search this many lines (the best moves, best first); 1 when omitted. */
+  multiPv?: number
   /** Only consider these UCI moves. */
   searchMoves?: string[]
-  /** Called with each new score while the search runs. */
+  /** Called with each new score of the first line while the search runs. */
   onInfo?: (info: SearchInfo) => void
   /** Cancels a queued search, or stops a running one early. */
   signal?: AbortSignal
@@ -40,6 +42,8 @@ export interface AnalysisResult {
   score?: Score
   depth: number
   pv: string[]
+  /** For a multi-line search: the last report of each line, best first. */
+  lines?: SearchInfo[]
 }
 
 export class EngineDownError extends Error {
@@ -102,6 +106,8 @@ interface Job {
   removeAbortListener?: () => void
   // Set while the job runs:
   last?: SearchInfo
+  /** Each line of a multi-line search, by its number. */
+  lines?: Map<number, SearchInfo>
   stopping?: boolean
   /** The caller cancelled; the job ends once the engine confirms with a bestmove. */
   aborted?: boolean
@@ -195,7 +201,8 @@ export class EngineService {
   private start(): void {
     this.stopEngine()
     const generation = ++this.generation
-    this.applied = new Map()
+    // A fresh engine searches one line until told otherwise.
+    this.applied = new Map([['MultiPV', '1']])
     this.setState('starting')
 
     let transport: EngineTransport
@@ -296,7 +303,8 @@ export class EngineService {
 
     const { options } = job
     const strength = options.elo === undefined ? FULL_STRENGTH : strengthSettings(options.elo)
-    for (const [name, value] of strength.options) {
+    const lines = String(Math.max(1, Math.floor(options.multiPv ?? 1)))
+    for (const [name, value] of [...strength.options, ['MultiPV', lines] as const]) {
       if (this.applied.get(name) !== value) {
         this.transport.send(`setoption name ${name} value ${value}`)
         this.applied.set(name, value)
@@ -326,8 +334,14 @@ export class EngineService {
 
     const info = parseInfo(line, sideToMove(job.fen))
     if (info) {
-      job.last = info
-      if (!job.aborted) job.options.onInfo?.(info)
+      if ((job.options.multiPv ?? 1) > 1) {
+        job.lines ??= new Map()
+        job.lines.set(info.multipv ?? 1, info)
+      }
+      if (info.multipv === undefined) {
+        job.last = info
+        if (!job.aborted) job.options.onInfo?.(info)
+      }
       return
     }
 
@@ -343,7 +357,10 @@ export class EngineService {
         ...(best.ponder ? { ponder: best.ponder } : {}),
         ...(job.last ? { score: job.last.score } : {}),
         depth: job.last?.depth ?? 0,
-        pv: job.last?.pv ?? []
+        pv: job.last?.pv ?? [],
+        ...(job.lines
+          ? { lines: [...job.lines].sort(([a], [b]) => a - b).map(([, line]) => line) }
+          : {})
       })
     this.pump()
   }

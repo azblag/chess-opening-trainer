@@ -10,13 +10,16 @@ export interface Settings {
   botElo: number
   /** After a wrong drill move or a costly spar move, show the better move (task 22). */
   showBestMove: boolean
+  /** In a drill, the user picks the bot's reply instead of the scheduler (task 23). */
+  chooseReplies: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   offBookThresholdPawns: 0.3,
   sparMoves: 12,
   botElo: 1500,
-  showBestMove: false
+  showBestMove: false,
+  chooseReplies: false
 }
 
 /** The settings that are numbers, set with a slider. The rest are on/off switches. */

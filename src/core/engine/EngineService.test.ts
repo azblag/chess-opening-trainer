@@ -173,6 +173,41 @@ describe('EngineService searches', () => {
     expect(factory.latest().commands().at(-1)).toBe('go depth 1 movetime 200 searchmoves e2e4 d2d4')
   })
 
+  it('returns the top lines of a multi-line search, then goes back to one line', async () => {
+    const { service, factory } = await setup()
+    const engine = factory.latest()
+    const infos: number[] = []
+    const result = service.analyze(START, {
+      movetime: 300,
+      multiPv: 3,
+      onInfo: (info) => infos.push(info.depth)
+    })
+    await flush()
+    expect(engine.commands()).toContain('setoption name MultiPV value 3')
+    engine.emit('info depth 1 multipv 1 score cp 20 pv e2e4')
+    engine.emit('info depth 1 multipv 2 score cp 15 pv d2d4')
+    engine.emit('info depth 2 multipv 1 score cp 30 pv e2e4 e7e5')
+    engine.emit('info depth 2 multipv 2 score cp 25 pv d2d4 d7d5')
+    engine.emit('info depth 2 multipv 3 score cp 10 pv g1f3')
+    engine.emit('bestmove e2e4')
+
+    const done = await result
+    // The first line is the result's own score and pv, and the only one streamed.
+    expect(done).toMatchObject({ bestmove: 'e2e4', score: { value: 30 }, pv: ['e2e4', 'e7e5'] })
+    expect(infos).toEqual([1, 2])
+    expect(done.lines?.map((l) => [l.pv[0], l.score.value])).toEqual([
+      ['e2e4', 30],
+      ['d2d4', 25],
+      ['g1f3', 10]
+    ])
+
+    const plain = service.analyze(START, { movetime: 100 })
+    await flush()
+    expect(engine.commands()).toContain('setoption name MultiPV value 1')
+    engine.emit('bestmove e2e4')
+    expect((await plain).lines).toBeUndefined()
+  })
+
   it('resolves with a null bestmove when there are no legal moves', async () => {
     const { service, factory } = await setup()
     const mated = 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3'

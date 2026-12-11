@@ -301,6 +301,117 @@ button {
   text-decoration-color: var(--brass);
 }
 
+/* ---- "You choose": the switch, and the bot's replies to pick from ---- */
+
+.choose-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.replies {
+  display: grid;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  animation: appear 200ms ease-out;
+}
+
+.replies__title {
+  margin: 0;
+  font-family: var(--font-book);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.replies__group {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.replies__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.replies__move {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 10px;
+}
+
+.replies__san {
+  font-family: var(--font-book);
+  font-weight: 600;
+}
+
+.replies__tag {
+  color: var(--brass);
+  font-size: 11px;
+}
+
+.replies__eval {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.replies__note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.replies__auto {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.replies__auto:hover {
+  color: var(--paper);
+}
+
+/* The end of a coached spar. */
+.verdict {
+  margin: 0;
+  color: var(--muted);
+  animation: appear 200ms ease-out;
+}
+
+.verdict__headline {
+  font-family: var(--font-book);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.verdict--kept .verdict__headline {
+  color: var(--brass);
+}
+
+.verdict--slipped .verdict__headline {
+  color: var(--alert);
+}
+
 /* ---- Engine readout ---- */
 
 .engine {
