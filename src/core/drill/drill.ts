@@ -125,6 +125,33 @@ export function showHint(state: DrillState): DrillState {
   }
 }
 
+/**
+ * The position undo goes back to: the user's turn before the current one. From the
+ * user's turn that takes back their move and the bot's reply; while the bot is to
+ * reply (or the line is done) only the user's move.
+ */
+function undoTarget(tree: RepertoireTree, state: DrillState): RepertoireNode | null {
+  if (state.phase === 'judging') return null
+  for (let n = state.node.parent; n; n = n.parent) {
+    if (tree.isUserToMove(n)) return n
+  }
+  return null
+}
+
+export function canUndo(tree: RepertoireTree, state: DrillState): boolean {
+  return undoTarget(tree, state) !== null
+}
+
+/**
+ * Takes back the last move pair. Mistakes stay counted, so undo is for exploring, not
+ * for clearing a miss. Not while a move is being judged.
+ */
+export function undoMove(tree: RepertoireTree, state: DrillState): DrillState {
+  const target = undoTarget(tree, state)
+  if (!target) return state
+  return { ...state, node: target, phase: 'user', feedback: null, hint: [] }
+}
+
 /** The moves played so far, in SAN. */
 export function drillMoves(tree: RepertoireTree, state: DrillState): string[] {
   return tree.path(state.node).map((n) => n.san ?? '')

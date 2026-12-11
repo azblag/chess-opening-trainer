@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import {
+  canUndo,
   drillMoves,
   playBotMove,
   playUserMove,
   resolveJudgement,
   showHint,
   startDrill,
+  undoMove,
   type DrillState
 } from '../../../core/drill/drill'
 import { gameStatus, isPromotionMove, legalDests, turnColor } from '../../../core/game'
@@ -22,6 +24,7 @@ import { getEngine } from '../engine/engine'
 import { useEngineState } from '../engine/useEngine'
 import { useEvalPanel } from '../engine/useEvalPanel'
 import { useMoveBrowser } from '../board/useMoveBrowser'
+import { useUndoKey } from '../board/useUndoKey'
 import { MoveList } from '../panel/MoveList'
 import type { LoadedRepertoire } from '../repertoire/useRepertoire'
 import { SparView } from './SparView'
@@ -56,7 +59,9 @@ export function DrillView({
     return map
   })
   const [saved, setSaved] = useState<SaveState>({ kind: 'idle' })
-  const recordedFor = useRef<DrillState | null>(null)
+  // A run is scored once, when it first reaches the end: undo then finishing again
+  // doesn't record a second attempt.
+  const scored = useRef(false)
   const [drill, setDrill] = useState<DrillState>(() => startDrill(tree))
   const [pendingPromotion, setPendingPromotion] = useState<{ from: string; to: string } | null>(
     null
@@ -128,8 +133,8 @@ export function DrillView({
 
   // When a line ends, save the result and reschedule the line.
   useEffect(() => {
-    if (phase !== 'done' || recordedFor.current === drill) return
-    recordedFor.current = drill
+    if (phase !== 'done' || scored.current) return
+    scored.current = true
     const line = lines.get(drill.node)
     if (!line) return
     window.api
@@ -168,7 +173,14 @@ export function DrillView({
     setSyncKey((n) => n + 1)
   }, [])
 
+  const undo = useCallback(() => {
+    setPendingPromotion(null)
+    setDrill((d) => undoMove(tree, d))
+  }, [tree])
+  useUndoKey(undo, !pendingPromotion && !sparring)
+
   const restart = (): void => {
+    scored.current = false
     setPendingPromotion(null)
     setSaved({ kind: 'idle' })
     setSparring(false)
@@ -268,6 +280,9 @@ export function DrillView({
           <MoveList sans={sans} notes={notes} viewing={browse.ply} onSelect={browse.go} />
 
           <div className="panel__controls">
+            <button onClick={undo} disabled={!canUndo(tree, drill)} title="Ctrl+Z">
+              Undo move
+            </button>
             <button onClick={() => setDrill(showHint)} disabled={phase !== 'user'}>
               Show move
             </button>

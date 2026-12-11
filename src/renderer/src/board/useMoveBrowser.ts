@@ -13,7 +13,7 @@ export interface MoveBrowser {
 }
 
 /** Keys aren't taken from these: they use the arrows themselves. */
-function typingTarget(target: EventTarget | null): boolean {
+export function typingTarget(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
     (target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName))

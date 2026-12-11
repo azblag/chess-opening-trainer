@@ -168,3 +168,19 @@ export function sparPgn(state: SparState, botElo: number, date: Date): string {
   chess.setHeader('Result', sparResult(state))
   return chess.pgn()
 }
+
+export function canUndoSpar(state: SparState): boolean {
+  return state.moves.some((m) => m.by === 'user')
+}
+
+/**
+ * Takes back the user's last move and any bot reply after it, and gives the move back.
+ * Works after the spar ended too, which reopens it. The taken-back moves are gone, so
+ * the saved game and its review hold only the moves that stand.
+ */
+export function undoSpar(state: SparState): SparState {
+  const last = state.moves.findLastIndex((m) => m.by === 'user')
+  if (last < 0) return state
+  const kept = { ...state, moves: state.moves.slice(0, last), movesLeft: state.movesLeft + 1 }
+  return next(kept, sparGame(kept))
+}

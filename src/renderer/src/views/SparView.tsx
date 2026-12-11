@@ -4,12 +4,14 @@ import { AbortedError } from '../../../core/engine/EngineService'
 import type { Classification } from '../../../core/review/reviewClassifier'
 import { gameStatus, isPromotionMove, legalDests, turnColor, type Color } from '../../../core/game'
 import {
+  canUndoSpar,
   endSpar,
   playOn,
   playSparBotMove,
   playSparUserMove,
   sparFen,
   startSpar,
+  undoSpar,
   type SparEnd,
   type SparState
 } from '../../../core/spar/spar'
@@ -19,6 +21,7 @@ import type { PromotionPiece } from '../board/useChessGame'
 import { getEngine } from '../engine/engine'
 import { useEvalPanel } from '../engine/useEvalPanel'
 import { useMoveBrowser } from '../board/useMoveBrowser'
+import { useUndoKey } from '../board/useUndoKey'
 import { MoveList } from '../panel/MoveList'
 import { ReviewPanel } from '../review/ReviewPanel'
 import { useGameReview } from '../review/useGameReview'
@@ -201,6 +204,20 @@ export function SparView(props: Props): React.JSX.Element {
   const browse = useMoveBrowser(sans, !pendingPromotion && !showPlayOn)
   const browsing = !inspected && browse.ply !== null
 
+  // Takes back the last move pair; after the end it reopens the game.
+  const undo = useCallback(() => {
+    setPendingPromotion(null)
+    setBest(null)
+    setSelected(null)
+    setSpar(undoSpar)
+  }, [])
+  useUndoKey(undo, !pendingPromotion && !showPlayOn)
+  const undoButton = (
+    <button onClick={undo} disabled={!canUndoSpar(spar)} title="Ctrl+Z">
+      Undo move
+    </button>
+  )
+
   const again = (): void => {
     setPendingPromotion(null)
     setBest(null)
@@ -313,11 +330,13 @@ export function SparView(props: Props): React.JSX.Element {
                     Play to the end
                   </button>
                 )}
+                {undoButton}
                 <button onClick={again}>Spar again</button>
                 <button onClick={onExit}>Back to drill</button>
               </>
             ) : (
               <>
+                {undoButton}
                 <button
                   onClick={() => setBest('searching')}
                   disabled={phase !== 'user' || best === 'searching'}

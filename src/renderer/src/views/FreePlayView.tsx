@@ -5,6 +5,7 @@ import { PromotionPicker } from '../board/PromotionPicker'
 import { useChessGame, type PromotionPiece } from '../board/useChessGame'
 import { useEvalPanel } from '../engine/useEvalPanel'
 import { useMoveBrowser } from '../board/useMoveBrowser'
+import { useUndoKey } from '../board/useUndoKey'
 import { MoveList } from '../panel/MoveList'
 import { statusText } from '../panel/statusText'
 import { TrainerLayout } from './TrainerLayout'
@@ -39,6 +40,7 @@ export function FreePlayView({ modeSwitch }: { modeSwitch: React.ReactNode }): R
     setSyncKey((n) => n + 1)
   }, [])
 
+  useUndoKey(game.undo, !pendingPromotion)
   const browse = useMoveBrowser(game.sans, !pendingPromotion)
   const browsing = browse.ply !== null
 
@@ -90,7 +92,7 @@ export function FreePlayView({ modeSwitch }: { modeSwitch: React.ReactNode }): R
           <MoveList sans={game.sans} viewing={browse.ply} onSelect={browse.go} />
 
           <div className="panel__controls">
-            <button onClick={game.undo} disabled={game.sans.length === 0}>
+            <button onClick={game.undo} disabled={game.sans.length === 0} title="Ctrl+Z">
               Undo move
             </button>
             <button onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}>

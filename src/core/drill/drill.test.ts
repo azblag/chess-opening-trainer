@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { RepertoireTree } from '../repertoire/RepertoireTree'
 import {
+  canUndo,
   drillMoves,
   playBotMove,
   playUserMove,
   resolveJudgement,
   showHint,
   startDrill,
+  undoMove,
   type DrillState
 } from './drill'
 
@@ -161,5 +163,78 @@ describe('hints', () => {
     const tree = blackTree()
     const start = startDrill(tree)
     expect(showHint(start)).toBe(start)
+  })
+})
+
+describe('undo', () => {
+  function play(tree: RepertoireTree, ...moves: [string, string][]): DrillState {
+    let state = startDrill(tree)
+    for (const [from, to] of moves) {
+      state = playUserMove(tree, state, { from, to })
+      if (state.phase === 'bot') state = playBotMove(tree, state, state.node.children[0].san!)
+    }
+    return state
+  }
+
+  it('isn’t possible before the first move', () => {
+    const tree = whiteTree()
+    const start = startDrill(tree)
+    expect(canUndo(tree, start)).toBe(false)
+    expect(undoMove(tree, start)).toBe(start)
+  })
+
+  it('takes back the user’s move and the bot’s reply', () => {
+    const tree = whiteTree()
+    const state = play(tree, ['e2', 'e4'], ['g1', 'f3'])
+    expect(drillMoves(tree, state)).toEqual(['e4', 'e5', 'Nf3', 'Nc6'])
+    const undone = undoMove(tree, state)
+    expect(drillMoves(tree, undone)).toEqual(['e4', 'e5'])
+    expect(undone).toMatchObject({ phase: 'user', feedback: null, hint: [] })
+    expect(drillMoves(tree, undoMove(tree, undone))).toEqual([])
+  })
+
+  it('takes back a move the bot hasn’t answered yet', () => {
+    const tree = whiteTree()
+    const state = playUserMove(tree, startDrill(tree), { from: 'e2', to: 'e4' })
+    expect(state.phase).toBe('bot')
+    expect(undoMove(tree, state)).toMatchObject({ node: tree.root, phase: 'user' })
+  })
+
+  it('keeps mistakes counted', () => {
+    const tree = whiteTree()
+    let state = play(tree, ['e2', 'e4'])
+    state = resolveJudgement(playUserMove(tree, state, { from: 'a2', to: 'a3' }), {
+      kind: 'unjudged',
+      san: 'a3',
+      bookSans: ['Nf3']
+    })
+    expect(state.mistakes).toBe(1)
+    const undone = undoMove(tree, state)
+    expect(undone.node).toBe(tree.root)
+    expect(undone.mistakes).toBe(1)
+  })
+
+  it('waits while a move is judged', () => {
+    const tree = whiteTree()
+    const judging = playUserMove(tree, play(tree, ['e2', 'e4']), { from: 'a2', to: 'a3' })
+    expect(canUndo(tree, judging)).toBe(false)
+    expect(undoMove(tree, judging)).toBe(judging)
+  })
+
+  it('goes back into a finished line', () => {
+    const tree = whiteTree()
+    const done = play(tree, ['e2', 'e4'], ['g1', 'f3'], ['f1', 'c4'])
+    expect(done.phase).toBe('done')
+    expect(drillMoves(tree, undoMove(tree, done))).toEqual(['e4', 'e5', 'Nf3', 'Nc6'])
+  })
+
+  it('stops at the user’s first turn when the bot moves first', () => {
+    const tree = blackTree()
+    let state = startDrill(tree)
+    state = playBotMove(tree, state, 'd4')
+    expect(canUndo(tree, state)).toBe(false)
+    state = playUserMove(tree, state, { from: 'g8', to: 'f6' })
+    expect(state.phase).toBe('done')
+    expect(drillMoves(tree, undoMove(tree, state))).toEqual(['d4'])
   })
 })

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canUndoSpar,
   endSpar,
+  undoSpar,
   sparPgn,
   sparResult,
   playOn,
@@ -117,5 +119,54 @@ describe('sparPgn', () => {
 
   it('leaves a stopped spar unfinished', () => {
     expect(sparResult(endSpar(startSpar(ITALIAN, 'white', 2), 'ended'))).toBe('*')
+  })
+})
+
+describe('undoSpar', () => {
+  const book = ['e4', 'e5', 'Nf3', 'Nc6']
+
+  it('has nothing to take back before the user’s first move', () => {
+    const state = startSpar(book, 'white', 3)
+    expect(canUndoSpar(state)).toBe(false)
+    expect(undoSpar(state)).toBe(state)
+  })
+
+  it('takes back the user’s move and the bot’s reply, and gives the move back', () => {
+    let state = startSpar(book, 'white', 3)
+    state = playSparUserMove(state, { from: 'f1', to: 'c4' })
+    state = playSparBotMove(state, 'g8f6')
+    expect(state.movesLeft).toBe(2)
+    const undone = undoSpar(state)
+    expect(undone.moves).toEqual([])
+    expect(undone).toMatchObject({ phase: 'user', movesLeft: 3, end: null })
+    expect(sparFen(undone)).toBe(state.startFen)
+  })
+
+  it('takes back a move the bot is still answering', () => {
+    let state = startSpar(book, 'white', 3)
+    state = playSparUserMove(state, { from: 'f1', to: 'c4' })
+    expect(state.phase).toBe('bot')
+    expect(undoSpar(state)).toMatchObject({ phase: 'user', moves: [] })
+  })
+
+  it('reopens a spar that hit its move limit', () => {
+    let state = startSpar(book, 'white', 1)
+    state = playSparUserMove(state, { from: 'f1', to: 'c4' })
+    expect(state.end).toEqual({ kind: 'limit' })
+    expect(undoSpar(state)).toMatchObject({ phase: 'user', movesLeft: 1, end: null })
+  })
+
+  it('keeps an unlimited game unlimited', () => {
+    let state = playOn(playSparUserMove(startSpar(book, 'white', 1), { from: 'f1', to: 'c4' }))
+    state = playSparBotMove(state, 'g8f6')
+    state = playSparUserMove(state, { from: 'd2', to: 'd3' })
+    expect(undoSpar(state).movesLeft).toBe(Infinity)
+  })
+
+  it('takes back a mating move', () => {
+    let state = startSpar(['f3', 'e5', 'g4'], 'black', 3)
+    state = playSparUserMove(state, { from: 'd8', to: 'h4' })
+    expect(state.end).toEqual({ kind: 'checkmate', winner: 'black' })
+    expect(undoSpar(state)).toMatchObject({ phase: 'user', end: null, moves: [] })
   })
 })

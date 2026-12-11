@@ -50,6 +50,14 @@ A sleek desktop app for learning chess openings. You drill a repertoire line mov
 - **Progress:** per-line accuracy, review schedule, and lines due today, stored in SQLite.
 - **UI:** dark theme, a large board in the center, a slim side panel (moves, annotations, controls), an eval bar beside the board, and subtle animations.
 
+### Added after v0.9 (planned 2026-12-10)
+
+- **Undo:** take back moves in drills, spars and free play (button and Ctrl+Z), as far back as the start. In a drill each press takes back your move and the bot's reply. A mistake still counts after it's undone.
+- **Choose the opponent's reply:** a "You choose" switch in drills. When on, the bot waits on its turn and the panel lists its options: the other book replies, the engine's top 3 replies outside the book, and known traps for the opening. A reply outside the book starts a coached spar.
+- **Coached spar:** play on against Stockfish from the sideline. "Show me how to punish it" reveals the engine's best answer on your turn. At the end, a verdict compares the eval before the opponent's dubious move with the final one ("You kept the edge (+1.8)").
+- **Curated traps:** 1-3 known traps or dubious replies per bundled opening, each with a note on how to punish it. Offline; bundled openings only.
+- **Show my best move (setting, off by default):** after a wrong drill move, arrows for your book move and the engine's best (if it differs), in different colors. In a spar, the same after any move that loses 50+ centipawns.
+
 ### Nice to have (later)
 
 - Opening summary cards
@@ -161,6 +169,12 @@ A sleek desktop app for learning chess openings. You drill a repertoire line mov
 - **Testing:** Vitest + Playwright smoke _(decided by user)_
 - **Git:** feature branches + PRs + Conventional Commits _(decided by user)_
 - **Review thresholds:** an eval drop of 50 / 100 / 200+ centipawns marks an inaccuracy / mistake / blunder _( assumed: common convention)_
+- **Undo:** everywhere, unlimited; a drill mistake still counts after undo; a spar keeps only the moves that stand _(decided by user)_. Undo is off while a move is being judged, and a drill run is scored once, at its first finish _(assumed)_.
+- **Opponent's reply:** chosen from a panel when "You choose" is on: book replies, engine top 3, curated traps _(decided by user)_. Engine options use a 300 ms multi-line search and leave out moves already in the book or losing outright _(assumed)_.
+- **Off-book replies:** lead to a coached spar with an eval verdict _(decided by user)_.
+- **Trap data:** hand-written for the bundled openings, offline _(decided by user)_.
+- **Show my best move:** book move + engine best; a setting, off by default, for drills and spars _(decided by user)_.
+- **Engine down:** the new features fall back to book moves and traps _(decided by user)_.
 
 ## Open questions
 
@@ -202,5 +216,9 @@ The order builds a thin working slice first (board → engine → one drill), th
 - [x] 18. **Fill out the curated set** to 10-15 openings with annotations (resolve the open question first) — _done when: every line passes a validity test (all moves legal)_ (48 lines in `src/core/openings/`. Besides legality, the tests check that every line ends on the user's move, each position has one answer for the user, every line has a note, and lines are 4-12 moves deep.)
 - [x] 19. **UI polish pass:** animations, spacing, the engine-down banner, empty states, keyboard shortcuts (←/→ through moves) — _done when: a manual checklist passes_ ([docs/checklists/ui-polish.md](../checklists/ui-polish.md), with each item marked as checked by an e2e test or by eye. Move browsing also works by clicking a move.)
 - [ ] 20. **Release pipeline:** a tag-triggered Actions workflow publishes installers for all 3 OSes to GitHub Releases — _done when: the `v0.9.0` release has 3 working installers_
-- [ ] 21. **README polish:** pitch, demo GIF, screenshots, download links, build-from-source steps, unsigned-app notes, CI badge, license — _done when: a stranger could install or build it from the README_
-- [ ] 22. **Final pass:** close stale branches, update the changelog, tag **v1.0.0** — _done when: the v1.0.0 release is published_
+- [x] 21. **Undo:** take back moves in drills and spars (button + Ctrl+Z; Ctrl+Z in free play too). Drill undo keeps the mistake count; a spar saves and reviews only the moves that stand — _done when: e2e: a drill undo after a wrong move goes back a move pair with the mistake still counted, and a spar undo leaves the taken-back move out of the saved game_ (e2e `undo.spec.ts`. `undoMove` / `undoSpar` in core; a drill run is scored once, at its first finish, so undoing past the end and finishing again doesn't add an attempt. Undo is off while a move is judged.)
+- [ ] 22. **Show my best move:** a setting (off by default). After a wrong drill move, arrows for the book move and the engine's best; in a spar, the better move after a loss of 50+ centipawns — _done when: e2e: with the setting on, a wrong drill move shows the book arrow, and with it off it doesn't_
+- [ ] 23. **Choose the opponent's reply:** multi-line engine search in `EngineService`, a "You choose" switch and reply panel (book replies + engine top 3), and a coached spar with "Show me how to punish it" and an eval verdict — _done when: e2e: choosing a book reply follows that branch, and choosing an engine reply starts a coached spar that ends with a verdict_
+- [ ] 24. **Curated traps:** 1-3 traps per bundled opening with notes, offered in the reply panel — _done when: tests check every trap is legal, annotated and leaves the book, and the e2e plays one into a coached spar_
+- [ ] 25. **README polish:** pitch, demo GIF, screenshots, download links, build-from-source steps, unsigned-app notes, CI badge, license — _done when: a stranger could install or build it from the README_
+- [ ] 26. **Final pass:** close stale branches, update the changelog, tag **v1.0.0** — _done when: the v1.0.0 release is published_
